@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Media Vault</title>
+<style>
+/* ── RESET & TOKENS ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg-root:    #111213;
+  --bg-rail:    #17181a;
+  --bg-panel:   #1c1e21;
+  --bg-main:    #22252a;
+  --bg-card:    #2a2d33;
+  --bg-card-h:  #31353d;
+  --bg-surface: #1f2226;
+  --bg-input:   #16181b;
+  --accent:     #3b82f6;
+  --accent-h:   #2563eb;
+  --accent-glow:rgba(59,130,246,.25);
+  --text-hi:    #f0f2f5;
+  --text-md:    #9aa0aa;
+  --text-lo:    #5a6070;
+  --border:     rgba(255,255,255,.065);
+  --danger:     #ef4444;
+  --danger-h:   #dc2626;
+  --success:    #22c55e;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 16px;
+  --r-xl: 20px;
+  --rail-w: 76px;
+  --panel-w: 232px;
+  --hdr-h: 52px;
+  --transit: .18s ease;
+}
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
+  background: var(--bg-root);
+  color: var(--text-hi);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+button { cursor: pointer; font-family: inherit; font-size: inherit; }
+input, select { font-family: inherit; font-size: inherit; }
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.18); }
+
+/* ── APP SHELL ── */
+#app { display: flex; height: 100vh; width: 100vw; overflow: hidden; }
+#db-loading {
+  position: fixed; inset: 0; background: var(--bg-root);
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: 14px; z-index: 9999;
+  font-size: 15px; color: var(--text-md);
+}
+.spinner {
+  width: 32px; height: 32px;
+  border: 3px solid rgba(59,130,246,.2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .65s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── SERVER RAIL ── */
+#rail {
+  width: var(--rail-w);
+  background: var(--bg-rail);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px 0;
+  gap: 6px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-right: 1px solid var(--border);
+  scrollbar-width: none;
+}
+#rail::-webkit-scrollbar { display: none; }
+.rail-divider { width: 36px; height: 1px; background: var(--border); margin: 4px 0; flex-shrink: 0; }
+
+.srv-btn {
+  position: relative;
+  width: 48px; height: 48px;
+  border-radius: var(--r-lg);
+  border: none;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -.3px;
+  color: #fff;
+  transition: border-radius var(--transit), transform var(--transit), box-shadow var(--transit);
+  overflow: hidden;
+  user-select: none;
+}
+.srv-btn::before {
+  content: '';
+  position: absolute;
+  left: -8px; top: 50%; transform: translateY(-50%) scaleY(0);
+  width: 4px; height: 60%;
+  background: #fff;
+  border-radius: 0 3px 3px 0;
+  transition: transform var(--transit), height var(--transit);
+}
+.srv-btn:hover { border-radius: var(--r-md); transform: scale(1.06); }
+.srv-btn:hover::before { transform: translateY(-50%) scaleY(1); height: 40%; }
+.srv-btn.active { border-radius: var(--r-md); }
+.srv-btn.active::before { transform: translateY(-50%) scaleY(1); height: 70%; }
+.srv-btn.active:hover { transform: none; }
+.srv-btn.add-srv {
+  background: rgba(255,255,255,.06);
+  color: var(--text-md);
+  font-size: 22px;
+  font-weight: 300;
+  border-radius: 50%;
+}
+.srv-btn.add-srv:hover { background: var(--accent); color: #fff; border-radius: var(--r-md); }
+.srv-tooltip {
+  position: absolute;
+  left: calc(var(--rail-w) + 8px);
+  top: 50%; transform: translateY(-50%);
+  background: #000;
+  color: #fff;
+  padding: 5px 10px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1000;
+  transition: opacity .1s;
+}
+.srv-btn:hover .srv-tooltip { opacity: 1; }
+
+/* ── CHANNEL PANEL ── */
+#panel {
+  width: var(--panel-w);
+  background: var(--bg-panel);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  overflow: hidden;
+}
+.panel-hdr {
+  height: var(--hdr-h);
+  display: flex; align-items: center;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  gap: 8px;
+  flex-shrink: 0;
+}
+.panel-hdr-name {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-hi);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: -.2px;
+}
+.icon-btn {
+  background: none; border: none;
+  color: var(--text-lo);
+  padding: 5px;
+  border-radius: var(--r-sm);
+  display: flex; align-items: center;
+  transition: color var(--transit), background var(--transit);
+}
+.icon-btn:hover { color: var(--text-hi); background: rgba(255,255,255,.07); }
+.icon-btn.danger:hover { color: var(--danger); background: rgba(239,68,68,.1); }
+
+.panel-search-wrap { padding: 10px 10px 6px; flex-shrink: 0; }
+.panel-search {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--text-hi);
+  padding: 7px 10px 7px 32px;
+  outline: none;
+  font-size: 13px;
+  transition: border-color var(--transit);
+  background-image: url("data:image/svg+xml,%3Csvg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235a6070' stroke-width='2.5' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 10px center;
+}
+.panel-search::placeholder { color: var(--text-lo); }
+.panel-search:focus { border-color: var(--accent); }
+
+.ch-list { flex: 1; overflow-y: auto; padding: 4px 8px; }
+.ch-section-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .7px;
+  text-transform: uppercase;
+  color: var(--text-lo);
+  padding: 8px 6px 4px;
+}
+.ch-item {
+  display: flex; align-items: center;
+  padding: 6px 8px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  color: var(--text-md);
+  gap: 7px;
+  transition: background var(--transit), color var(--transit);
+  margin-bottom: 1px;
+  position: relative;
+  user-select: none;
+}
+.ch-item:hover { background: rgba(255,255,255,.05); color: var(--text-hi); }
+.ch-item.active { background: rgba(59,130,246,.15); color: var(--text-hi); }
+.ch-item.active .ch-hash { color: var(--accent); }
+.ch-hash { font-size: 17px; color: var(--text-lo); flex-shrink: 0; line-height: 1; font-weight: 400; }
+.ch-item-name { flex: 1; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ch-item-count {
+  background: rgba(255,255,255,.08);
+  color: var(--text-md);
+  font-size: 10px;
+  border-radius: 99px;
+  padding: 1px 6px;
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.ch-item-actions { display: none; gap: 2px; }
+.ch-item:hover .ch-item-actions { display: flex; }
+
+.add-ch-btn {
+  display: flex; align-items: center; gap: 7px;
+  width: 100%;
+  background: none;
+  border: 1.5px dashed rgba(255,255,255,.1);
+  color: var(--text-lo);
+  padding: 7px 10px;
+  border-radius: var(--r-md);
+  font-size: 13px;
+  margin: 6px 0 4px;
+  transition: all var(--transit);
+}
+.add-ch-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(59,130,246,.07); }
+
+.panel-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  flex: 1; padding: 20px; text-align: center; gap: 8px;
+  color: var(--text-lo); font-size: 13px;
+}
+.panel-empty .pe-icon { font-size: 32px; opacity: .3; margin-bottom: 4px; }
+
+/* ── MAIN ── */
+#main { flex: 1; display: flex; flex-direction: column; background: var(--bg-main); overflow: hidden; min-width: 0; }
+
+/* No server / no channel states */
+.main-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; gap: 14px; color: var(--text-md); text-align: center; padding: 40px;
+}
+.main-empty .me-icon { font-size: 56px; opacity: .15; margin-bottom: 4px; }
+.main-empty h2 { font-size: 22px; font-weight: 700; color: var(--text-hi); letter-spacing: -.3px; }
+.main-empty p { font-size: 14px; max-width: 300px; line-height: 1.6; color: var(--text-md); }
+.main-empty .me-hint { font-size: 12px; color: var(--text-lo); margin-top: 4px; }
+
+/* Main header */
+#main-hdr {
+  height: var(--hdr-h);
+  display: flex; align-items: center;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+  gap: 12px;
+  flex-shrink: 0;
+}
+.mhdr-hash { font-size: 20px; color: var(--text-lo); flex-shrink: 0; }
+#mhdr-name { font-size: 16px; font-weight: 700; color: var(--text-hi); letter-spacing: -.2px; }
+.mhdr-sep { width: 1px; height: 20px; background: var(--border); flex-shrink: 0; }
+#mhdr-count { font-size: 12px; color: var(--text-lo); flex-shrink: 0; }
+.mhdr-spacer { flex: 1; }
+
+/* File search in header */
+.file-search-wrap { position: relative; }
+.file-search {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--text-hi);
+  padding: 6px 10px 6px 30px;
+  width: 200px;
+  outline: none;
+  font-size: 13px;
+  transition: border-color var(--transit), width var(--transit);
+  background-image: url("data:image/svg+xml,%3Csvg width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%235a6070' stroke-width='2.5' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 9px center;
+}
+.file-search::placeholder { color: var(--text-lo); }
+.file-search:focus { border-color: var(--accent); width: 240px; }
+
+.sort-sel {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  color: var(--text-md);
+  padding: 6px 10px;
+  border-radius: var(--r-md);
+  font-size: 12px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color var(--transit);
+}
+.sort-sel:focus, .sort-sel:hover { border-color: rgba(255,255,255,.15); color: var(--text-hi); }
+
+.upload-btn {
+  display: flex; align-items: center; gap: 6px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  padding: 7px 14px;
+  border-radius: var(--r-md);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background var(--transit), transform var(--transit), box-shadow var(--transit);
+  white-space: nowrap;
+}
+.upload-btn:hover { background: var(--accent-h); transform: translateY(-1px); box-shadow: 0 4px 16px var(--accent-glow); }
+.upload-btn:active { transform: none; box-shadow: none; }
+.pin-filter-btn {
+  background: rgba(255,255,255,.06);
+  border: 1px solid var(--border);
+  color: var(--text-md);
+  padding: 6px 12px;
+  border-radius: var(--r-md);
+  font-size: 12px;
+  font-weight: 600;
+  transition: all var(--transit);
+}
+.pin-filter-btn:hover { border-color: rgba(255,255,255,.15); color: var(--text-hi); }
+.pin-filter-btn.active { background: rgba(250,190,0,.12); border-color: rgba(250,190,0,.3); color: #f5c400; }
+
+/* ── MEDIA GRID ── */
+#media-area { flex: 1; overflow-y: auto; padding: 20px; }
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.media-card {
+  background: var(--bg-card);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  cursor: pointer;
+  position: relative;
+  aspect-ratio: 1;
+  border: 2px solid transparent;
+  transition: border-color var(--transit), transform var(--transit), box-shadow var(--transit);
+  user-select: none;
+}
+.media-card:hover { border-color: var(--accent); transform: scale(1.025); box-shadow: 0 8px 32px rgba(0,0,0,.4); }
+.media-card:hover .card-overlay { opacity: 1; }
+.media-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.media-card .vid-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vid-play-icon {
+  position: absolute;
+  inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0,0,0,.3);
+  opacity: 1;
+  transition: opacity var(--transit);
+}
+.media-card:hover .vid-play-icon { opacity: 0; }
+.vid-play-circle {
+  width: 44px; height: 44px;
+  background: rgba(0,0,0,.7);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(4px);
+}
+.card-overlay {
+  position: absolute; inset: 0;
+  background: linear-gradient(to top, rgba(0,0,0,.75) 0%, rgba(0,0,0,.2) 50%, transparent 100%);
+  opacity: 0;
+  transition: opacity var(--transit);
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 10px;
+}
+.card-overlay-top { display: flex; justify-content: flex-end; gap: 4px; }
+.card-overlay-bottom { }
+.card-filename { color: #fff; font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 2px; }
+.card-meta { color: rgba(255,255,255,.6); font-size: 10px; display: flex; gap: 6px; }
+.card-ov-btn {
+  background: rgba(0,0,0,.65);
+  backdrop-filter: blur(6px);
+  border: none;
+  color: #fff;
+  border-radius: var(--r-sm);
+  padding: 4px 7px;
+  font-size: 12px;
+  display: flex; align-items: center;
+  transition: background var(--transit);
+}
+.card-ov-btn:hover { background: var(--danger); }
+.card-ov-btn.pin-ov:hover { background: rgba(245,196,0,.8); color: #111; }
+.pin-badge {
+  position: absolute; top: 8px; left: 8px;
+  background: rgba(245,196,0,.9);
+  color: #111;
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .3px;
+}
+.type-badge {
+  position: absolute; bottom: 8px; right: 8px;
+  background: rgba(0,0,0,.75);
+  backdrop-filter: blur(4px);
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 600;
+  color: rgba(255,255,255,.85);
+  display: flex; align-items: center; gap: 4px;
+}
+.size-tag {
+  position: absolute; top: 8px; right: 8px;
+  background: rgba(0,0,0,.6);
+  border-radius: 4px;
+  padding: 2px 5px;
+  font-size: 9px;
+  color: rgba(255,255,255,.7);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Empty channel state */
+.ch-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 80px 20px; gap: 12px; text-align: center;
+}
+.ch-empty .ce-icon { font-size: 48px; opacity: .2; margin-bottom: 4px; }
+.ch-empty h3 { font-size: 18px; font-weight: 700; color: var(--text-hi); letter-spacing: -.2px; }
+.ch-empty p { color: var(--text-md); font-size: 13px; max-width: 260px; line-height: 1.6; }
+.hidden { display: none !important; }
+
+/* ── DROP OVERLAY ── */
+#drop-overlay {
+  position: fixed; inset: 0;
+  background: rgba(59,130,246,.08);
+  border: 3px dashed var(--accent);
+  display: none; z-index: 500;
+  align-items: center; justify-content: center;
+  flex-direction: column; gap: 12px;
+  pointer-events: none;
+  backdrop-filter: blur(2px);
+}
+#drop-overlay.active { display: flex; }
+#drop-overlay .do-label { font-size: 20px; font-weight: 700; color: var(--accent); letter-spacing: -.2px; }
+#drop-overlay .do-sub { font-size: 13px; color: rgba(59,130,246,.7); }
+
+/* ── UPLOAD TOAST ── */
+#upload-toast {
+  position: fixed; bottom: 24px; right: 24px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 16px 20px;
+  min-width: 280px; max-width: 360px;
+  z-index: 800;
+  box-shadow: 0 16px 48px rgba(0,0,0,.6);
+  display: none;
+  animation: slideUp .2s ease;
+}
+#upload-toast.visible { display: block; }
+@keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.toast-title { font-size: 13px; font-weight: 700; color: var(--text-hi); margin-bottom: 10px; }
+.toast-item { margin-bottom: 10px; }
+.toast-item:last-child { margin-bottom: 0; }
+.ti-name { font-size: 11px; color: var(--text-md); margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ti-row { display: flex; align-items: center; gap: 8px; }
+.pb-wrap { flex: 1; background: rgba(255,255,255,.07); border-radius: 99px; height: 4px; overflow: hidden; }
+.pb-fill { height: 4px; border-radius: 99px; background: var(--accent); transition: width .12s; }
+.ti-pct { font-size: 10px; color: var(--text-lo); font-variant-numeric: tabular-nums; width: 30px; text-align: right; flex-shrink: 0; }
+.ti-status { font-size: 10px; margin-top: 3px; color: var(--text-lo); }
+.ti-error { color: var(--danger); }
+
+/* ── CONTEXT MENU ── */
+#ctx-menu {
+  position: fixed;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  padding: 4px;
+  z-index: 900;
+  min-width: 160px;
+  box-shadow: 0 8px 32px rgba(0,0,0,.6);
+  display: none;
+  animation: fadeIn .1s ease;
+}
+#ctx-menu.visible { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+.ctx-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 12px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-md);
+  transition: background var(--transit), color var(--transit);
+  border: none; background: none; width: 100%; text-align: left;
+}
+.ctx-item:hover { background: rgba(255,255,255,.06); color: var(--text-hi); }
+.ctx-item.danger:hover { background: rgba(239,68,68,.12); color: var(--danger); }
+.ctx-sep { height: 1px; background: var(--border); margin: 3px 4px; }
+
+/* ── MODALS ── */
+.modal-backdrop {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,.8);
+  backdrop-filter: blur(3px);
+  z-index: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+.modal-backdrop.hidden { display: none; }
+
+/* Dialog modal */
+.dialog {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-xl);
+  padding: 24px;
+  width: 380px;
+  box-shadow: 0 24px 64px rgba(0,0,0,.7);
+  animation: popIn .15s ease;
+}
+@keyframes popIn { from { opacity: 0; transform: scale(.96) translateY(-8px); } to { opacity: 1; transform: none; } }
+.dlg-title { font-size: 17px; font-weight: 700; color: var(--text-hi); margin-bottom: 4px; letter-spacing: -.2px; }
+.dlg-desc { font-size: 13px; color: var(--text-md); margin-bottom: 16px; line-height: 1.5; }
+.dlg-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--text-lo); margin-bottom: 6px; }
+.dlg-input {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  color: var(--text-hi);
+  padding: 9px 12px;
+  font-size: 14px;
+  outline: none;
+  margin-bottom: 18px;
+  transition: border-color var(--transit);
+}
+.dlg-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+.dlg-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.dlg-actions button { padding: 8px 18px; border-radius: var(--r-md); border: none; font-size: 13px; font-weight: 600; transition: all var(--transit); }
+.btn-cancel { background: rgba(255,255,255,.07); color: var(--text-md); }
+.btn-cancel:hover { background: rgba(255,255,255,.12); color: var(--text-hi); }
+.btn-confirm { background: var(--accent); color: #fff; }
+.btn-confirm:hover { background: var(--accent-h); box-shadow: 0 4px 16px var(--accent-glow); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: var(--danger-h); box-shadow: 0 4px 16px rgba(239,68,68,.3); }
+
+/* ── IMAGE LIGHTBOX ── */
+#img-backdrop { z-index: 700; }
+#img-modal {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 12px; max-width: 94vw; position: relative;
+}
+#img-el { max-width: 90vw; max-height: 84vh; border-radius: var(--r-lg); object-fit: contain; cursor: zoom-in; transition: transform .2s ease; transform-origin: center; }
+#img-el.zoomed { cursor: zoom-out; }
+.lb-caption { color: var(--text-md); font-size: 13px; text-align: center; }
+.lb-close {
+  position: fixed; top: 16px; right: 20px;
+  background: rgba(0,0,0,.7); border: 1px solid rgba(255,255,255,.1);
+  border-radius: 50%; color: #fff; width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; transition: background var(--transit);
+  z-index: 710;
+}
+.lb-close:hover { background: rgba(0,0,0,.9); }
+
+/* ── VIDEO PLAYER ── */
+#vid-backdrop { z-index: 700; }
+#vid-modal {
+  background: #000;
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  max-width: 90vw;
+  max-height: 90vh;
+  display: flex; flex-direction: column;
+  position: relative;
+  box-shadow: 0 32px 96px rgba(0,0,0,.9);
+  min-width: 360px;
+}
+#vid-player {
+  width: 100%;
+  max-height: 80vh;
+  display: block;
+  background: #000;
+  outline: none;
+}
+.vid-info-bar {
+  background: #0d0d0d;
+  padding: 10px 16px;
+  display: flex; align-items: center; justify-content: space-between;
+  border-top: 1px solid rgba(255,255,255,.06);
+}
+.vid-filename { font-size: 13px; color: var(--text-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.vid-size { font-size: 12px; color: var(--text-lo); flex-shrink: 0; }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 768px) {
+  #rail { width: 60px; }
+  :root { --panel-w: 200px; }
+  .srv-btn { width: 40px; height: 40px; font-size: 13px; }
+  .file-search { width: 130px; }
+  .file-search:focus { width: 160px; }
+  #mhdr-count { display: none; }
+}
+@media (max-width: 560px) {
+  #panel { display: none; }
+  .media-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="db-loading">
+  <div class="spinner"></div>
+  Opening vault…
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none">
+
+  <!-- SERVER RAIL -->
+  <div id="rail">
+    <div id="server-icons"></div>
+    <div class="rail-divider"></div>
+    <button class="srv-btn add-srv" id="add-srv-btn" title="New server" onclick="openAddServer()">
+      +
+      <span class="srv-tooltip">New Server</span>
+    </button>
+  </div>
+
+  <!-- CHANNEL PANEL -->
+  <div id="panel">
+    <!-- No server selected -->
+    <div id="panel-empty" class="panel-empty" style="flex:1;display:flex">
+      <div class="pe-icon">🗂</div>
+      <div>Select or create a server</div>
+    </div>
+
+    <!-- Server panel content -->
+    <div id="panel-content" style="display:none;flex-direction:column;height:100%">
+      <div class="panel-hdr">
+        <span id="srv-name-hdr" class="panel-hdr-name"></span>
+        <button class="icon-btn" title="Rename server" onclick="renameActiveServer()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        </button>
+        <button class="icon-btn danger" title="Delete server" onclick="deleteActiveServer()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
+        </button>
+      </div>
+      <div class="panel-search-wrap">
+        <input class="panel-search" id="ch-search" placeholder="Search channels…" oninput="filterChannels(this.value)">
+      </div>
+      <div class="ch-list">
+        <div class="ch-section-label">Channels</div>
+        <div id="channels-ul"></div>
+        <button class="add-ch-btn" onclick="openAddChannel()">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add channel
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div id="main">
+    <!-- No server -->
+    <div id="main-no-srv" class="main-empty">
+      <div class="me-icon">🗄</div>
+      <h2>Welcome to Media Vault</h2>
+      <p>Create a server to start organizing your photos and videos.</p>
+      <div class="me-hint">Click + in the left rail to get started</div>
+    </div>
+    <!-- No channel -->
+    <div id="main-no-ch" class="main-empty hidden">
+      <div class="me-icon">📁</div>
+      <h2>No channel selected</h2>
+      <p>Pick a channel from the panel, or add one to this server.</p>
+    </div>
+    <!-- Channel view -->
+    <div id="ch-view" style="display:none;flex-direction:column;height:100%">
+      <div id="main-hdr">
+        <span class="mhdr-hash">#</span>
+        <span id="mhdr-name"></span>
+        <div class="mhdr-sep"></div>
+        <span id="mhdr-count"></span>
+        <div class="mhdr-spacer"></div>
+        <input class="file-search" id="file-search" placeholder="Search files…" oninput="filterFiles(this.value)">
+        <select class="sort-sel" id="sort-sel" onchange="setSortMode(this.value)">
+          <option value="date-desc">Newest first</option>
+          <option value="date-asc">Oldest first</option>
+          <option value="name-asc">Name A–Z</option>
+          <option value="name-desc">Name Z–A</option>
+        </select>
+        <button class="pin-filter-btn" id="pin-filter-btn" onclick="togglePinFilter()">⭐ Pinned</button>
+        <button class="upload-btn" onclick="triggerUpload()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>
+          Upload
+        </button>
+      </div>
+      <div id="media-area">
+        <div class="media-grid" id="media-grid"></div>
+        <div class="ch-empty hidden" id="ch-empty">
+          <div class="ce-icon">📂</div>
+          <h3>Channel is empty</h3>
+          <p>Upload photos and videos here. Drag files in, or use the Upload button.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DROP OVERLAY -->
+<div id="drop-overlay">
+  <div style="font-size:48px">📥</div>
+  <div class="do-label">Drop to upload</div>
+  <div class="do-sub">Photos and videos up to 1 GB each</div>
+</div>
+
+<!-- IMAGE LIGHTBOX -->
+<div class="modal-backdrop hidden" id="img-backdrop" onclick="closeImgLb(event)">
+  <button class="lb-close" onclick="closeImgForce()">✕</button>
+  <div id="img-modal">
+    <img id="img-el" src="" alt="" onclick="toggleZoom()">
+    <div class="lb-caption" id="img-caption"></div>
+  </div>
+</div>
+
+<!-- VIDEO PLAYER -->
+<div class="modal-backdrop hidden" id="vid-backdrop" onclick="closeVidLb(event)">
+  <button class="lb-close" onclick="closeVidForce()">✕</button>
+  <div id="vid-modal">
+    <video id="vid-player"
+      controls
+      playsinline
+      preload="metadata"
+    ></video>
+    <div class="vid-info-bar">
+      <span class="vid-filename" id="vid-filename"></span>
+      <span class="vid-size" id="vid-size"></span>
+    </div>
+  </div>
+</div>
+
+<!-- DIALOG -->
+<div class="modal-backdrop hidden" id="dlg-backdrop">
+  <div class="dialog">
+    <div class="dlg-title" id="dlg-title"></div>
+    <div class="dlg-desc" id="dlg-desc"></div>
+    <div class="dlg-label" id="dlg-label" style="display:none">Name</div>
+    <input type="text" class="dlg-input" id="dlg-input" style="display:none" placeholder="">
+    <div class="dlg-actions" id="dlg-actions"></div>
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div id="ctx-menu"></div>
+
+<!-- UPLOAD TOAST -->
+<div id="upload-toast">
+  <div class="toast-title">Uploading files</div>
+  <div id="upload-items"></div>
+</div>
+
+<input type="file" id="file-input" multiple accept="image/*,video/*" style="display:none" onchange="handleFileInput(this.files)">
+
+<script>
+// ══════════════════════════════════════════
+// IndexedDB
+// ══════════════════════════════════════════
+const DB_NAME = 'media-vault-v4', DB_VER = 1;
+let db = null;
+
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, DB_VER);
+    r.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('servers')) d.createObjectStore('servers', { keyPath: 'id' });
+      if (!d.objectStoreNames.contains('channels')) {
+        const s = d.createObjectStore('channels', { keyPath: 'id' });
+        s.createIndex('serverId', 'serverId');
+      }
+      if (!d.objectStoreNames.contains('media')) {
+        const s = d.createObjectStore('media', { keyPath: 'id' });
+        s.createIndex('channelId', 'channelId');
+      }
+    };
+    r.onsuccess = e => res(e.target.result);
+    r.onerror = e => rej(e.target.error);
+  });
+}
+function store(name, mode) { return db.transaction([name], mode).objectStore(name); }
+function dbGetAll(s) { return new Promise((res,rej) => { const r=store(s,'readonly').getAll(); r.onsuccess=e=>res(e.target.result); r.onerror=e=>rej(e.target.error); }); }
+function dbByIdx(s,idx,v) { return new Promise((res,rej) => { const r=store(s,'readonly').index(idx).getAll(v); r.onsuccess=e=>res(e.target.result); r.onerror=e=>rej(e.target.error); }); }
+function dbPut(s,o) { return new Promise((res,rej) => { const r=store(s,'readwrite').put(o); r.onsuccess=()=>res(); r.onerror=e=>rej(e.target.error); }); }
+function dbDel(s,k) { return new Promise((res,rej) => { const r=store(s,'readwrite').delete(k); r.onsuccess=()=>res(); r.onerror=e=>rej(e.target.error); }); }
+
+// ══════════════════════════════════════════
+// State
+// ══════════════════════════════════════════
+let servers = [];
+let activeServerId = null;
+let activeChannelId = null;
+let activeMedia = [];
+let blobCache = {};
+let sortMode = 'date-desc';
+let pinOnly = false;
+let fileSearch = '';
+let chSearch = '';
+let dlgResolve = null;
+let ctxTarget = null;
+
+// ══════════════════════════════════════════
+// Gradient from string (for server icons)
+// ══════════════════════════════════════════
+function strGradient(str) {
+  let h1 = 0, h2 = 0;
+  for (let i = 0; i < str.length; i++) { h1 = (h1 * 31 + str.charCodeAt(i)) >>> 0; h2 = (h2 * 37 + str.charCodeAt(i*2||0)) >>> 0; }
+  const hue1 = h1 % 360, hue2 = (hue1 + 60 + (h2 % 60)) % 360;
+  return `linear-gradient(135deg, hsl(${hue1},70%,45%), hsl(${hue2},70%,55%))`;
+}
+function strInitials(str) {
+  return str.split(' ').slice(0,2).map(w=>w[0]?.toUpperCase()||'').join('') || '?';
+}
+
+// ══════════════════════════════════════════
+// Blob URL cache
+// ══════════════════════════════════════════
+function getBlobUrl(item) {
+  if (blobCache[item.id]) return blobCache[item.id];
+  const url = URL.createObjectURL(item.blob);
+  blobCache[item.id] = url;
+  return url;
+}
+function revokeAll() {
+  Object.values(blobCache).forEach(u => URL.revokeObjectURL(u));
+  blobCache = {};
+}
+
+// ══════════════════════════════════════════
+// Rail render
+// ══════════════════════════════════════════
+function renderRail() {
+  const el = document.getElementById('server-icons');
+  el.innerHTML = '';
+  servers.forEach(s => {
+    const btn = document.createElement('button');
+    btn.className = 'srv-btn' + (s.id === activeServerId ? ' active' : '');
+    btn.style.background = strGradient(s.name);
+    btn.textContent = strInitials(s.name);
+    btn.innerHTML = strInitials(s.name) + `<span class="srv-tooltip">${esc(s.name)}</span>`;
+    btn.addEventListener('click', () => selectServer(s.id));
+    btn.addEventListener('contextmenu', e => { e.preventDefault(); showCtxServer(e, s.id); });
+    el.appendChild(btn);
+  });
+}
+
+// ══════════════════════════════════════════
+// Server CRUD
+// ══════════════════════════════════════════
+async function openAddServer() {
+  const name = await showInputDlg('Create server', 'Give your server a name.', 'My Photos', 'Create');
+  if (!name) return;
+  const s = { id: 'sv_' + Date.now(), name };
+  servers.push(s);
+  await dbPut('servers', s);
+  renderRail();
+  selectServer(s.id);
+}
+
+async function renameActiveServer() {
+  const s = servers.find(x => x.id === activeServerId);
+  if (!s) return;
+  const name = await showInputDlg('Rename server', '', s.name, 'Save');
+  if (!name) return;
+  s.name = name;
+  await dbPut('servers', { id: s.id, name: s.name });
+  document.getElementById('srv-name-hdr').textContent = s.name;
+  renderRail();
+}
+
+async function deleteActiveServer() {
+  const s = servers.find(x => x.id === activeServerId);
+  if (!s) return;
+  const chs = await dbByIdx('channels', 'serverId', s.id);
+  const total = (await Promise.all(chs.map(c => dbByIdx('media','channelId',c.id)))).flat().length;
+  const ok = await showConfirmDlg(`Delete "${s.name}"?`, `This will permanently delete ${chs.length} channel(s) and ${total} file(s).`, 'Delete', true);
+  if (!ok) return;
+  for (const c of chs) { const ms = await dbByIdx('media','channelId',c.id); for (const m of ms) await dbDel('media',m.id); await dbDel('channels',c.id); }
+  await dbDel('servers', s.id);
+  servers = servers.filter(x => x.id !== s.id);
+  activeServerId = null; activeChannelId = null; revokeAll();
+  document.getElementById('panel-empty').style.display = '';
+  document.getElementById('panel-content').style.display = 'none';
+  document.getElementById('main-no-srv').classList.remove('hidden');
+  document.getElementById('main-no-ch').classList.add('hidden');
+  document.getElementById('ch-view').style.display = 'none';
+  renderRail();
+}
+
+async function selectServer(id) {
+  activeServerId = id; activeChannelId = null; revokeAll(); activeMedia = [];
+  document.getElementById('ch-view').style.display = 'none';
+  document.getElementById('main-no-srv').classList.add('hidden');
+  document.getElementById('main-no-ch').classList.remove('hidden');
+  const s = servers.find(x => x.id === id);
+  document.getElementById('srv-name-hdr').textContent = s.name;
+  document.getElementById('panel-empty').style.display = 'none';
+  document.getElementById('panel-content').style.display = 'flex';
+  renderRail();
+  await renderChannels();
+}
+
+// ══════════════════════════════════════════
+// Channel render
+// ══════════════════════════════════════════
+async function renderChannels() {
+  const ul = document.getElementById('channels-ul');
+  ul.innerHTML = '';
+  if (!activeServerId) return;
+  const chs = await dbByIdx('channels', 'serverId', activeServerId);
+  const q = chSearch.toLowerCase();
+  const visible = chs.filter(c => c.name.toLowerCase().includes(q));
+  for (const ch of visible) {
+    const media = await dbByIdx('media', 'channelId', ch.id);
+    const div = document.createElement('div');
+    div.className = 'ch-item' + (ch.id === activeChannelId ? ' active' : '');
+    div.innerHTML = `
+      <span class="ch-hash">#</span>
+      <span class="ch-item-name">${esc(ch.name)}</span>
+      ${media.length ? `<span class="ch-item-count">${media.length}</span>` : ''}
+      <span class="ch-item-actions">
+        <button class="icon-btn" title="Rename" onclick="event.stopPropagation();renameCh('${ch.id}')">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        </button>
+        <button class="icon-btn danger" title="Delete" onclick="event.stopPropagation();deleteCh('${ch.id}')">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
+        </button>
+      </span>`;
+    div.addEventListener('click', () => selectChannel(ch.id));
+    div.addEventListener('contextmenu', e => { e.preventDefault(); showCtxChannel(e, ch.id); });
+    ul.appendChild(div);
+  }
+}
+
+function filterChannels(q) { chSearch = q; renderChannels(); }
+
+// ══════════════════════════════════════════
+// Channel CRUD
+// ══════════════════════════════════════════
+async function openAddChannel() {
+  if (!activeServerId) return;
+  const name = await showInputDlg('Add channel', 'Name this channel — it stores photos & videos.', 'My Photos', 'Create');
+  if (!name) return;
+  const ch = { id: 'ch_' + Date.now(), serverId: activeServerId, name };
+  await dbPut('channels', ch);
+  await renderChannels();
+  selectChannel(ch.id);
+}
+
+async function renameCh(id) {
+  const chs = await dbByIdx('channels', 'serverId', activeServerId);
+  const ch = chs.find(c => c.id === id);
+  const name = await showInputDlg('Rename channel', '', ch.name, 'Save');
+  if (!name) return;
+  ch.name = name;
+  await dbPut('channels', ch);
+  if (activeChannelId === id) document.getElementById('mhdr-name').textContent = ch.name;
+  renderChannels();
+}
+
+async function deleteCh(id) {
+  const chs = await dbByIdx('channels', 'serverId', activeServerId);
+  const ch = chs.find(c => c.id === id);
+  const ms = await dbByIdx('media', 'channelId', id);
+  const ok = await showConfirmDlg(`Delete #${ch.name}?`, `This will permanently delete ${ms.length} file(s).`, 'Delete', true);
+  if (!ok) return;
+  for (const m of ms) await dbDel('media', m.id);
+  await dbDel('channels', id);
+  if (activeChannelId === id) {
+    activeChannelId = null; revokeAll(); activeMedia = [];
+    document.getElementById('ch-view').style.display = 'none';
+    document.getElementById('main-no-ch').classList.remove('hidden');
+  }
+  renderChannels();
+}
+
+async function selectChannel(id) {
+  revokeAll(); activeChannelId = id; pinOnly = false; fileSearch = '';
+  document.getElementById('pin-filter-btn').classList.remove('active');
+  document.getElementById('file-search').value = '';
+  document.getElementById('main-no-ch').classList.add('hidden');
+  document.getElementById('main-no-srv').classList.add('hidden');
+  document.getElementById('ch-view').style.display = 'flex';
+  const chs = await dbByIdx('channels', 'serverId', activeServerId);
+  const ch = chs.find(c => c.id === id);
+  document.getElementById('mhdr-name').textContent = ch ? ch.name : '';
+  renderChannels();
+  activeMedia = await dbByIdx('media', 'channelId', id);
+  renderMedia();
+}
+
+// ══════════════════════════════════════════
+// Media render
+// ══════════════════════════════════════════
+function getFilteredSorted() {
+  let items = pinOnly ? activeMedia.filter(m => m.pinned) : [...activeMedia];
+  if (fileSearch) { const q = fileSearch.toLowerCase(); items = items.filter(m => m.name.toLowerCase().includes(q)); }
+  items.sort((a, b) => {
+    if (sortMode === 'date-desc') return b.date - a.date;
+    if (sortMode === 'date-asc') return a.date - b.date;
+    if (sortMode === 'name-asc') return a.name.localeCompare(b.name);
+    if (sortMode === 'name-desc') return b.name.localeCompare(a.name);
+    return 0;
+  });
+  return items;
+}
+
+function setSortMode(v) { sortMode = v; renderMedia(); }
+function filterFiles(v) { fileSearch = v; renderMedia(); }
+function togglePinFilter() {
+  pinOnly = !pinOnly;
+  document.getElementById('pin-filter-btn').classList.toggle('active', pinOnly);
+  renderMedia();
+}
+
+function renderMedia() {
+  const grid = document.getElementById('media-grid');
+  const empty = document.getElementById('ch-empty');
+  const items = getFilteredSorted();
+  const total = activeMedia.length;
+  document.getElementById('mhdr-count').textContent = total + ' file' + (total !== 1 ? 's' : '');
+  if (!items.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+  empty.classList.add('hidden');
+  grid.innerHTML = '';
+  items.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'media-card';
+    const url = getBlobUrl(item);
+    const isVid = item.type === 'video';
+    const dateStr = new Date(item.date).toLocaleDateString();
+    card.innerHTML = `
+      ${isVid
+        ? `<video class="vid-thumb" src="${url}#t=0.5" muted preload="metadata" crossorigin="anonymous"></video>
+           <div class="vid-play-icon"><div class="vid-play-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><polygon points="5 3 19 12 5 21 5 3"/></svg></div></div>`
+        : `<img src="${url}" alt="${esc(item.name)}" loading="lazy">`}
+      ${item.pinned ? '<div class="pin-badge">PINNED</div>' : ''}
+      <div class="size-tag">${fmt(item.size)}</div>
+      ${isVid ? '<div class="type-badge"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>VIDEO</div>' : ''}
+      <div class="card-overlay">
+        <div class="card-overlay-top">
+          <button class="card-ov-btn pin-ov" onclick="event.stopPropagation();togglePin('${item.id}')" title="${item.pinned?'Unpin':'Pin'}">${item.pinned?'★':'☆'}</button>
+          <button class="card-ov-btn" onclick="event.stopPropagation();deleteMediaItem('${item.id}')" title="Delete">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2"/></svg>
+          </button>
+        </div>
+        <div class="card-overlay-bottom">
+          <div class="card-filename">${esc(item.name)}</div>
+          <div class="card-meta"><span>${fmt(item.size)}</span><span>${dateStr}</span></div>
+        </div>
+      </div>`;
+    card.addEventListener('click', () => openMedia(item));
+    card.addEventListener('contextmenu', e => { e.preventDefault(); showCtxMedia(e, item.id); });
+    grid.appendChild(card);
+  });
+}
+
+// ══════════════════════════════════════════
+// Open media
+// ══════════════════════════════════════════
+function openMedia(item) {
+  if (item.type === 'video') {
+    const backdrop = document.getElementById('vid-backdrop');
+    const vid = document.getElementById('vid-player');
+
+    // Clear first so the browser doesn't hold a stale src
+    vid.pause();
+    vid.removeAttribute('src');
+    vid.load();
+
+    document.getElementById('vid-filename').textContent = item.name;
+    document.getElementById('vid-size').textContent = fmt(item.size);
+
+    // Show the modal first — browser requires the element to be visible
+    // (not display:none) before it will play audio+video reliably
+    backdrop.classList.remove('hidden');
+
+    // Set src after the element is visible, then play
+    const url = getBlobUrl(item);
+    vid.src = url;
+    vid.load();
+    vid.play().catch(() => {
+      // Autoplay blocked — user can press play manually, which is fine
+    });
+  } else {
+    const img = document.getElementById('img-el');
+    img.src = getBlobUrl(item);
+    img.classList.remove('zoomed');
+    img.style.transform = '';
+    document.getElementById('img-caption').textContent = item.name + ' · ' + fmt(item.size) + ' · ' + new Date(item.date).toLocaleDateString();
+    document.getElementById('img-backdrop').classList.remove('hidden');
+  }
+}
+
+function toggleZoom() {
+  const img = document.getElementById('img-el');
+  if (img.classList.contains('zoomed')) {
+    img.classList.remove('zoomed');
+    img.style.transform = '';
+  } else {
+    img.classList.add('zoomed');
+    img.style.transform = 'scale(2)';
+  }
+}
+
+function closeImgLb(e) { if (e.target === document.getElementById('img-backdrop')) closeImgForce(); }
+function closeImgForce() { document.getElementById('img-backdrop').classList.add('hidden'); document.getElementById('img-el').src = ''; }
+function closeVidLb(e) { if (e.target === document.getElementById('vid-backdrop')) closeVidForce(); }
+function closeVidForce() {
+  document.getElementById('vid-backdrop').classList.add('hidden');
+  const v = document.getElementById('vid-player');
+  v.pause();
+  v.removeAttribute('src');
+  v.load();
+}
+
+// ══════════════════════════════════════════
+// Media CRUD
+// ══════════════════════════════════════════
+async function togglePin(id) {
+  const item = activeMedia.find(m => m.id === id);
+  if (!item) return;
+  item.pinned = !item.pinned;
+  await dbPut('media', item);
+  renderMedia();
+}
+
+async function deleteMediaItem(id) {
+  const ok = await showConfirmDlg('Delete file?', 'This cannot be undone.', 'Delete', true);
+  if (!ok) return;
+  await dbDel('media', id);
+  if (blobCache[id]) { URL.revokeObjectURL(blobCache[id]); delete blobCache[id]; }
+  activeMedia = activeMedia.filter(m => m.id !== id);
+  renderChannels();
+  renderMedia();
+}
+
+// ══════════════════════════════════════════
+// Upload
+// ══════════════════════════════════════════
+function triggerUpload() { if (activeChannelId) document.getElementById('file-input').click(); }
+function handleFileInput(files) { if (!activeChannelId || !files.length) return; processFiles([...files]); document.getElementById('file-input').value = ''; }
+
+const MAX_SIZE = 1024 * 1024 * 1024; // 1 GB
+
+async function processFiles(files) {
+  const valid = files.filter(f => f.type.startsWith('image/') || f.type.startsWith('video/'));
+  if (!valid.length) return;
+  const toast = document.getElementById('upload-toast');
+  const itemsEl = document.getElementById('upload-items');
+  toast.classList.add('visible');
+  itemsEl.innerHTML = '';
+
+  for (const file of valid) {
+    const pid = 'p' + Math.random().toString(36).slice(2);
+    const sid = 's' + Math.random().toString(36).slice(2);
+    const row = document.createElement('div');
+    row.className = 'toast-item';
+
+    if (file.size > MAX_SIZE) {
+      row.innerHTML = `<div class="ti-name">${esc(file.name)}</div><div class="ti-status ti-error">⚠ This file exceeds the maximum upload size of 1 GB (${fmt(file.size)})</div>`;
+      itemsEl.appendChild(row);
+      continue;
+    }
+
+    row.innerHTML = `
+      <div class="ti-name">${esc(file.name)} · ${fmt(file.size)}</div>
+      <div class="ti-row"><div class="pb-wrap"><div class="pb-fill" id="${pid}" style="width:0%"></div></div><div class="ti-pct" id="${sid}">0%</div></div>
+      <div class="ti-status" id="st_${pid}">Uploading…</div>`;
+    itemsEl.appendChild(row);
+
+    await new Promise(res => {
+      const reader = new FileReader();
+      reader.onprogress = e => {
+        if (!e.lengthComputable) return;
+        const pct = Math.round(e.loaded / e.total * 90);
+        const pb = document.getElementById(pid); if (pb) pb.style.width = pct + '%';
+        const ps = document.getElementById(sid); if (ps) ps.textContent = pct + '%';
+      };
+      reader.onload = async (e) => {
+        const pb = document.getElementById(pid); if (pb) pb.style.width = '95%';
+        const ps = document.getElementById(sid); if (ps) ps.textContent = '95%';
+        const st = document.getElementById('st_' + pid); if (st) st.textContent = 'Saving…';
+
+        // Convert the ArrayBuffer back to a Blob with the correct MIME type.
+        // This is what IndexedDB will actually store and what createObjectURL needs.
+        const blob = new Blob([e.target.result], { type: file.type });
+
+        const id = 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+        const item = {
+          id, channelId: activeChannelId,
+          name: file.name,
+          type: file.type.startsWith('video/') ? 'video' : 'image',
+          blob: blob,
+          size: file.size,
+          date: Date.now(),
+          pinned: false
+        };
+        try {
+          await dbPut('media', item);
+          activeMedia.unshift(item);
+          if (pb) pb.style.width = '100%';
+          if (ps) ps.textContent = '100%';
+          if (st) { st.textContent = '✓ Done'; st.style.color = 'var(--success)'; }
+          renderChannels(); renderMedia();
+        } catch (err) {
+          if (st) { st.textContent = 'Storage full — free up disk space'; st.classList.add('ti-error'); }
+        }
+        res();
+      };
+      reader.onerror = () => {
+        const st = document.getElementById('st_' + pid);
+        if (st) { st.textContent = 'Read error'; st.classList.add('ti-error'); }
+        res();
+      };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+  setTimeout(() => toast.classList.remove('visible'), 4000);
+}
+
+// ══════════════════════════════════════════
+// Drag & drop
+// ══════════════════════════════════════════
+let dc = 0;
+document.addEventListener('dragenter', e => { if (!activeChannelId) return; dc++; document.getElementById('drop-overlay').classList.add('active'); e.preventDefault(); });
+document.addEventListener('dragleave', () => { if (--dc <= 0) { dc = 0; document.getElementById('drop-overlay').classList.remove('active'); } });
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => {
+  e.preventDefault(); dc = 0;
+  document.getElementById('drop-overlay').classList.remove('active');
+  if (activeChannelId) processFiles([...e.dataTransfer.files]);
+});
+
+// ══════════════════════════════════════════
+// Context menus
+// ══════════════════════════════════════════
+function showCtx(x, y, items) {
+  const m = document.getElementById('ctx-menu');
+  m.innerHTML = '';
+  items.forEach(item => {
+    if (item === 'sep') { const d = document.createElement('div'); d.className = 'ctx-sep'; m.appendChild(d); return; }
+    const btn = document.createElement('button');
+    btn.className = 'ctx-item' + (item.danger ? ' danger' : '');
+    btn.innerHTML = (item.icon ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">${item.icon}</svg>` : '') + item.label;
+    btn.onclick = () => { hideCtx(); item.action(); };
+    m.appendChild(btn);
+  });
+  m.classList.add('visible');
+  const mw = 180, mh = m.offsetHeight || 120;
+  m.style.left = Math.min(x, window.innerWidth - mw - 8) + 'px';
+  m.style.top = Math.min(y, window.innerHeight - mh - 8) + 'px';
+}
+function hideCtx() { document.getElementById('ctx-menu').classList.remove('visible'); }
+document.addEventListener('click', hideCtx);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideCtx(); closeImgForce(); closeVidForce(); closeDlg(); } });
+
+function showCtxServer(e, id) {
+  showCtx(e.clientX, e.clientY, [
+    { label: 'Rename', icon: '<path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>', action: async () => { await selectServer(id); renameActiveServer(); } },
+    'sep',
+    { label: 'Delete', danger: true, icon: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2"/>', action: async () => { await selectServer(id); deleteActiveServer(); } }
+  ]);
+}
+function showCtxChannel(e, id) {
+  showCtx(e.clientX, e.clientY, [
+    { label: 'Rename', icon: '<path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>', action: () => renameCh(id) },
+    'sep',
+    { label: 'Delete', danger: true, icon: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2"/>', action: () => deleteCh(id) }
+  ]);
+}
+function showCtxMedia(e, id) {
+  const item = activeMedia.find(m => m.id === id);
+  if (!item) return;
+  showCtx(e.clientX, e.clientY, [
+    { label: 'Open', icon: '<path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', action: () => openMedia(item) },
+    { label: item.pinned ? 'Unpin' : 'Pin', icon: '<line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17H19V15L17 13V7L18 6V4H6V6L7 7V13L5 15V17Z"/>', action: () => togglePin(id) },
+    'sep',
+    { label: 'Delete', danger: true, icon: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2"/>', action: () => deleteMediaItem(id) }
+  ]);
+}
+
+// ══════════════════════════════════════════
+// Dialog system
+// ══════════════════════════════════════════
+function showInputDlg(title, desc, placeholder, confirmText) {
+  return new Promise(res => {
+    dlgResolve = res;
+    document.getElementById('dlg-title').textContent = title;
+    document.getElementById('dlg-desc').textContent = desc;
+    document.getElementById('dlg-desc').style.display = desc ? '' : 'none';
+    const inp = document.getElementById('dlg-input');
+    inp.style.display = 'block'; inp.value = placeholder || ''; inp.placeholder = placeholder || '';
+    document.getElementById('dlg-label').style.display = 'block';
+    document.getElementById('dlg-label').textContent = 'Name';
+    document.getElementById('dlg-actions').innerHTML = `
+      <button class="btn-cancel" onclick="closeDlg(null)">Cancel</button>
+      <button class="btn-confirm" onclick="submitInputDlg()">${confirmText}</button>`;
+    document.getElementById('dlg-backdrop').classList.remove('hidden');
+    setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  });
+}
+function submitInputDlg() {
+  const val = document.getElementById('dlg-input').value.trim();
+  if (!val) { document.getElementById('dlg-input').focus(); return; }
+  closeDlg(val);
+}
+function showConfirmDlg(title, desc, confirmText, isDanger) {
+  return new Promise(res => {
+    dlgResolve = res;
+    document.getElementById('dlg-title').textContent = title;
+    document.getElementById('dlg-desc').textContent = desc;
+    document.getElementById('dlg-desc').style.display = '';
+    document.getElementById('dlg-input').style.display = 'none';
+    document.getElementById('dlg-label').style.display = 'none';
+    document.getElementById('dlg-actions').innerHTML = `
+      <button class="btn-cancel" onclick="closeDlg(false)">Cancel</button>
+      <button class="${isDanger ? 'btn-danger' : 'btn-confirm'}" onclick="closeDlg(true)">${confirmText}</button>`;
+    document.getElementById('dlg-backdrop').classList.remove('hidden');
+  });
+}
+function closeDlg(val) {
+  document.getElementById('dlg-backdrop').classList.add('hidden');
+  if (dlgResolve) { const fn = dlgResolve; dlgResolve = null; fn(val !== undefined ? val : null); }
+}
+document.getElementById('dlg-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitInputDlg(); });
+
+// ══════════════════════════════════════════
+// Utils
+// ══════════════════════════════════════════
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmt(b) {
+  if (!b && b !== 0) return '—';
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  if (b < 1073741824) return (b/1048576).toFixed(1) + ' MB';
+  return (b/1073741824).toFixed(2) + ' GB';
+}
+
+// ══════════════════════════════════════════
+// Init
+// ══════════════════════════════════════════
+(async () => {
+  try {
+    db = await openDB();
+    servers = await dbGetAll('servers');
+    document.getElementById('db-loading').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    renderRail();
+    if (servers.length > 0) await selectServer(servers[0].id);
+  } catch (err) {
+    document.getElementById('db-loading').innerHTML = `
+      <div style="color:#ef4444;text-align:center;padding:30px;max-width:400px">
+        <div style="font-size:32px;margin-bottom:12px">⚠️</div>
+        <div style="font-size:16px;font-weight:600;margin-bottom:8px">Failed to open storage</div>
+        <div style="font-size:13px;color:#9aa0aa">${err.message}</div>
+        <div style="font-size:12px;margin-top:12px;color:#5a6070">Try opening this file in Chrome, Firefox, or Edge</div>
+      </div>`;
+  }
+})();
+</script>
+</body>
+</html>
