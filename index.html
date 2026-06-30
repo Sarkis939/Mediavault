@@ -3,1388 +3,1725 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Media Vault</title>
+<title>Vault — Personal Secure Storage</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* ── RESET & TOKENS ── */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-:root {
-  --bg-root:    #111213;
-  --bg-rail:    #17181a;
-  --bg-panel:   #1c1e21;
-  --bg-main:    #22252a;
-  --bg-card:    #2a2d33;
-  --bg-card-h:  #31353d;
-  --bg-surface: #1f2226;
-  --bg-input:   #16181b;
-  --accent:     #3b82f6;
-  --accent-h:   #2563eb;
-  --accent-glow:rgba(59,130,246,.25);
-  --text-hi:    #f0f2f5;
-  --text-md:    #9aa0aa;
-  --text-lo:    #5a6070;
-  --border:     rgba(255,255,255,.065);
-  --danger:     #ef4444;
-  --danger-h:   #dc2626;
-  --success:    #22c55e;
-  --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 16px;
-  --r-xl: 20px;
-  --rail-w: 76px;
-  --panel-w: 232px;
-  --hdr-h: 52px;
-  --transit: .18s ease;
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+--bg:#0f1117;--bg2:#171b26;--bg3:#1e2335;--bg4:#252b3d;
+--surface:#1a1f2e;--surface2:#222840;
+--border:rgba(255,255,255,.08);--border2:rgba(255,255,255,.12);
+--accent:#6c63ff;--accent2:#8b83ff;--accent-glow:rgba(108,99,255,.3);
+--green:#22d3a5;--red:#f87171;--yellow:#fbbf24;--blue:#60a5fa;--orange:#fb923c;
+--t1:#f1f2f7;--t2:#9ba3c0;--t3:#5c647d;
+--r:10px;--r2:14px;--r3:20px;
+--shadow:0 4px 24px rgba(0,0,0,.4);--shadow2:0 8px 40px rgba(0,0,0,.5);
 }
-html, body { height: 100%; overflow: hidden; }
-body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif;
-  background: var(--bg-root);
-  color: var(--text-hi);
-  font-size: 14px;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
+.light{
+--bg:#f4f5fb;--bg2:#ffffff;--bg3:#eef0f8;--bg4:#e8eaf5;
+--surface:#ffffff;--surface2:#f0f2fc;
+--border:rgba(0,0,0,.08);--border2:rgba(0,0,0,.12);
+--t1:#111827;--t2:#4b5563;--t3:#9ca3af;
+--shadow:0 2px 16px rgba(0,0,0,.08);--shadow2:0 4px 24px rgba(0,0,0,.12);
 }
-button { cursor: pointer; font-family: inherit; font-size: inherit; }
-input, select { font-family: inherit; font-size: inherit; }
-::-webkit-scrollbar { width: 5px; height: 5px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.18); }
+html,body,#root{height:100%;font-family:'Inter',sans-serif;background:var(--bg);color:var(--t1);font-size:14px;line-height:1.5;overflow:hidden}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(108,99,255,.3);border-radius:99px}
+button{cursor:pointer;font-family:inherit;font-size:inherit;border:none;outline:none}
+input,textarea,select{font-family:inherit;font-size:inherit;outline:none}
+a{color:var(--accent);text-decoration:none}
 
-/* ── APP SHELL ── */
-#app { display: flex; height: 100vh; width: 100vw; overflow: hidden; }
-#db-loading {
-  position: fixed; inset: 0; background: var(--bg-root);
-  display: flex; align-items: center; justify-content: center;
-  flex-direction: column; gap: 14px; z-index: 9999;
-  font-size: 15px; color: var(--text-md);
-}
-.spinner {
-  width: 32px; height: 32px;
-  border: 3px solid rgba(59,130,246,.2);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin .65s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
+/* ── LAYOUT ── */
+.app{display:flex;height:100vh;overflow:hidden}
+.sidebar{width:240px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;transition:width .2s}
+.sidebar.collapsed{width:64px}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.topbar{height:56px;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:12px;flex-shrink:0}
+.content{flex:1;overflow-y:auto;padding:24px}
 
-/* ── SERVER RAIL ── */
-#rail {
-  width: var(--rail-w);
-  background: var(--bg-rail);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 12px 0;
-  gap: 6px;
-  flex-shrink: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  border-right: 1px solid var(--border);
-  scrollbar-width: none;
-}
-#rail::-webkit-scrollbar { display: none; }
-.rail-divider { width: 36px; height: 1px; background: var(--border); margin: 4px 0; flex-shrink: 0; }
+/* ── SIDEBAR ── */
+.sb-logo{height:56px;display:flex;align-items:center;padding:0 16px;gap:10px;border-bottom:1px solid var(--border);flex-shrink:0}
+.sb-logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),#a78bfa);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.sb-logo-text{font-weight:800;font-size:16px;letter-spacing:-.3px;background:linear-gradient(135deg,var(--accent2),#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;white-space:nowrap;overflow:hidden}
+.sb-nav{flex:1;overflow-y:auto;padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+.sb-section{font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--t3);padding:12px 10px 4px;white-space:nowrap;overflow:hidden}
+.sb-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r);cursor:pointer;color:var(--t2);transition:all .15s;white-space:nowrap;overflow:hidden;position:relative}
+.sb-item:hover{background:var(--bg3);color:var(--t1)}
+.sb-item.active{background:rgba(108,99,255,.15);color:var(--accent2)}
+.sb-item.active::before{content:'';position:absolute;left:0;top:20%;height:60%;width:3px;background:var(--accent);border-radius:0 3px 3px 0}
+.sb-icon{font-size:16px;flex-shrink:0;width:20px;text-align:center}
+.sb-label{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.sb-badge{margin-left:auto;background:var(--accent);color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;flex-shrink:0}
+.sb-user{padding:12px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0}
+.avatar{border-radius:50%;background:linear-gradient(135deg,var(--accent),#a78bfa);display:flex;align-items:center;justify-content:center;font-weight:700;color:#fff;flex-shrink:0}
+.sb-user-info{overflow:hidden}
+.sb-user-name{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-user-role{font-size:11px;color:var(--t3)}
 
-.srv-btn {
-  position: relative;
-  width: 48px; height: 48px;
-  border-radius: var(--r-lg);
-  border: none;
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -.3px;
-  color: #fff;
-  transition: border-radius var(--transit), transform var(--transit), box-shadow var(--transit);
-  overflow: hidden;
-  user-select: none;
-}
-.srv-btn::before {
-  content: '';
-  position: absolute;
-  left: -8px; top: 50%; transform: translateY(-50%) scaleY(0);
-  width: 4px; height: 60%;
-  background: #fff;
-  border-radius: 0 3px 3px 0;
-  transition: transform var(--transit), height var(--transit);
-}
-.srv-btn:hover { border-radius: var(--r-md); transform: scale(1.06); }
-.srv-btn:hover::before { transform: translateY(-50%) scaleY(1); height: 40%; }
-.srv-btn.active { border-radius: var(--r-md); }
-.srv-btn.active::before { transform: translateY(-50%) scaleY(1); height: 70%; }
-.srv-btn.active:hover { transform: none; }
-.srv-btn.add-srv {
-  background: rgba(255,255,255,.06);
-  color: var(--text-md);
-  font-size: 22px;
-  font-weight: 300;
-  border-radius: 50%;
-}
-.srv-btn.add-srv:hover { background: var(--accent); color: #fff; border-radius: var(--r-md); }
-.srv-tooltip {
-  position: absolute;
-  left: calc(var(--rail-w) + 8px);
-  top: 50%; transform: translateY(-50%);
-  background: #000;
-  color: #fff;
-  padding: 5px 10px;
-  border-radius: var(--r-sm);
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  z-index: 1000;
-  transition: opacity .1s;
-}
-.srv-btn:hover .srv-tooltip { opacity: 1; }
+/* ── TOPBAR ── */
+.search-bar{flex:1;max-width:420px;position:relative}
+.search-bar input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:8px 12px 8px 36px;color:var(--t1);transition:border-color .15s}
+.search-bar input:focus{border-color:var(--accent)}
+.search-bar input::placeholder{color:var(--t3)}
+.search-icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--t3);font-size:14px}
+.tb-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.icon-btn{width:36px;height:36px;border-radius:var(--r);background:var(--bg3);border:1px solid var(--border);color:var(--t2);display:flex;align-items:center;justify-content:center;font-size:16px;transition:all .15s;position:relative}
+.icon-btn:hover{background:var(--bg4);color:var(--t1)}
+.notif-dot{position:absolute;top:6px;right:6px;width:7px;height:7px;background:var(--accent);border-radius:50%;border:2px solid var(--bg2)}
 
-/* ── CHANNEL PANEL ── */
-#panel {
-  width: var(--panel-w);
-  background: var(--bg-panel);
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  border-right: 1px solid var(--border);
-  overflow: hidden;
-}
-.panel-hdr {
-  height: var(--hdr-h);
-  display: flex; align-items: center;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--border);
-  gap: 8px;
-  flex-shrink: 0;
-}
-.panel-hdr-name {
-  flex: 1;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-hi);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  letter-spacing: -.2px;
-}
-.icon-btn {
-  background: none; border: none;
-  color: var(--text-lo);
-  padding: 5px;
-  border-radius: var(--r-sm);
-  display: flex; align-items: center;
-  transition: color var(--transit), background var(--transit);
-}
-.icon-btn:hover { color: var(--text-hi); background: rgba(255,255,255,.07); }
-.icon-btn.danger:hover { color: var(--danger); background: rgba(239,68,68,.1); }
+/* ── CARDS ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:20px;transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:var(--border2);box-shadow:var(--shadow)}
+.card-sm{padding:14px 16px}
+.stat-card{display:flex;flex-direction:column;gap:6px}
+.stat-value{font-size:26px;font-weight:800;letter-spacing:-.5px}
+.stat-label{font-size:12px;color:var(--t3);font-weight:500}
+.stat-change{font-size:11px;color:var(--green);font-weight:600}
 
-.panel-search-wrap { padding: 10px 10px 6px; flex-shrink: 0; }
-.panel-search {
-  width: 100%;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  color: var(--text-hi);
-  padding: 7px 10px 7px 32px;
-  outline: none;
-  font-size: 13px;
-  transition: border-color var(--transit);
-  background-image: url("data:image/svg+xml,%3Csvg width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235a6070' stroke-width='2.5' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: 10px center;
-}
-.panel-search::placeholder { color: var(--text-lo); }
-.panel-search:focus { border-color: var(--accent); }
+/* ── GRID ── */
+.grid{display:grid;gap:16px}
+.grid-4{grid-template-columns:repeat(4,1fr)}
+.grid-3{grid-template-columns:repeat(3,1fr)}
+.grid-2{grid-template-columns:repeat(2,1fr)}
+.grid-auto{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
 
-.ch-list { flex: 1; overflow-y: auto; padding: 4px 8px; }
-.ch-section-label {
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: .7px;
-  text-transform: uppercase;
-  color: var(--text-lo);
-  padding: 8px 6px 4px;
-}
-.ch-item {
-  display: flex; align-items: center;
-  padding: 6px 8px;
-  border-radius: var(--r-md);
-  cursor: pointer;
-  color: var(--text-md);
-  gap: 7px;
-  transition: background var(--transit), color var(--transit);
-  margin-bottom: 1px;
-  position: relative;
-  user-select: none;
-}
-.ch-item:hover { background: rgba(255,255,255,.05); color: var(--text-hi); }
-.ch-item.active { background: rgba(59,130,246,.15); color: var(--text-hi); }
-.ch-item.active .ch-hash { color: var(--accent); }
-.ch-hash { font-size: 17px; color: var(--text-lo); flex-shrink: 0; line-height: 1; font-weight: 400; }
-.ch-item-name { flex: 1; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ch-item-count {
-  background: rgba(255,255,255,.08);
-  color: var(--text-md);
-  font-size: 10px;
-  border-radius: 99px;
-  padding: 1px 6px;
-  flex-shrink: 0;
-  font-weight: 600;
-}
-.ch-item-actions { display: none; gap: 2px; }
-.ch-item:hover .ch-item-actions { display: flex; }
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:var(--r);font-weight:600;font-size:13px;transition:all .15s;cursor:pointer;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#fff;border:none}
+.btn-primary:hover{background:var(--accent2);box-shadow:0 4px 16px var(--accent-glow)}
+.btn-ghost{background:transparent;color:var(--t2);border:1px solid var(--border)}
+.btn-ghost:hover{background:var(--bg3);color:var(--t1)}
+.btn-danger{background:var(--red);color:#fff;border:none}
+.btn-danger:hover{opacity:.9}
+.btn-sm{padding:5px 12px;font-size:12px}
+.btn-icon{padding:8px;border-radius:var(--r)}
 
-.add-ch-btn {
-  display: flex; align-items: center; gap: 7px;
-  width: 100%;
-  background: none;
-  border: 1.5px dashed rgba(255,255,255,.1);
-  color: var(--text-lo);
-  padding: 7px 10px;
-  border-radius: var(--r-md);
-  font-size: 13px;
-  margin: 6px 0 4px;
-  transition: all var(--transit);
-}
-.add-ch-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(59,130,246,.07); }
+/* ── BADGES ── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600}
+.badge-purple{background:rgba(108,99,255,.15);color:var(--accent2)}
+.badge-green{background:rgba(34,211,165,.15);color:var(--green)}
+.badge-red{background:rgba(248,113,113,.15);color:var(--red)}
+.badge-yellow{background:rgba(251,191,36,.15);color:var(--yellow)}
+.badge-blue{background:rgba(96,165,250,.15);color:var(--blue)}
 
-.panel-empty {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  flex: 1; padding: 20px; text-align: center; gap: 8px;
-  color: var(--text-lo); font-size: 13px;
-}
-.panel-empty .pe-icon { font-size: 32px; opacity: .3; margin-bottom: 4px; }
+/* ── FILE ITEMS ── */
+.file-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:14px;cursor:pointer;transition:all .15s;position:relative;overflow:hidden}
+.file-card:hover{border-color:var(--border2);box-shadow:var(--shadow);transform:translateY(-1px)}
+.file-icon-wrap{width:44px;height:44px;border-radius:var(--r);display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:10px}
+.file-name{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:3px}
+.file-meta{font-size:11px;color:var(--t3)}
+.file-actions{position:absolute;top:10px;right:10px;display:none;gap:4px}
+.file-card:hover .file-actions{display:flex}
 
-/* ── MAIN ── */
-#main { flex: 1; display: flex; flex-direction: column; background: var(--bg-main); overflow: hidden; min-width: 0; }
+/* ── LIST ITEMS ── */
+.list-item{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:var(--r);transition:background .15s;cursor:pointer}
+.list-item:hover{background:var(--bg3)}
+.list-item-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.list-item-info{flex:1;min-width:0}
+.list-item-name{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list-item-meta{font-size:11px;color:var(--t3)}
+.list-item-actions{display:none;gap:4px;flex-shrink:0}
+.list-item:hover .list-item-actions{display:flex}
 
-/* No server / no channel states */
-.main-empty {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  height: 100%; gap: 14px; color: var(--text-md); text-align: center; padding: 40px;
-}
-.main-empty .me-icon { font-size: 56px; opacity: .15; margin-bottom: 4px; }
-.main-empty h2 { font-size: 22px; font-weight: 700; color: var(--text-hi); letter-spacing: -.3px; }
-.main-empty p { font-size: 14px; max-width: 300px; line-height: 1.6; color: var(--text-md); }
-.main-empty .me-hint { font-size: 12px; color: var(--text-lo); margin-top: 4px; }
+/* ── PROGRESS ── */
+.progress{height:6px;background:var(--bg4);border-radius:99px;overflow:hidden}
+.progress-fill{height:100%;border-radius:99px;transition:width .4s ease}
 
-/* Main header */
-#main-hdr {
-  height: var(--hdr-h);
-  display: flex; align-items: center;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--border);
-  gap: 12px;
-  flex-shrink: 0;
-}
-.mhdr-hash { font-size: 20px; color: var(--text-lo); flex-shrink: 0; }
-#mhdr-name { font-size: 16px; font-weight: 700; color: var(--text-hi); letter-spacing: -.2px; }
-.mhdr-sep { width: 1px; height: 20px; background: var(--border); flex-shrink: 0; }
-#mhdr-count { font-size: 12px; color: var(--text-lo); flex-shrink: 0; }
-.mhdr-spacer { flex: 1; }
-
-/* File search in header */
-.file-search-wrap { position: relative; }
-.file-search {
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  color: var(--text-hi);
-  padding: 6px 10px 6px 30px;
-  width: 200px;
-  outline: none;
-  font-size: 13px;
-  transition: border-color var(--transit), width var(--transit);
-  background-image: url("data:image/svg+xml,%3Csvg width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='%235a6070' stroke-width='2.5' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.35-4.35'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: 9px center;
-}
-.file-search::placeholder { color: var(--text-lo); }
-.file-search:focus { border-color: var(--accent); width: 240px; }
-
-.sort-sel {
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  color: var(--text-md);
-  padding: 6px 10px;
-  border-radius: var(--r-md);
-  font-size: 12px;
-  outline: none;
-  cursor: pointer;
-  transition: border-color var(--transit);
-}
-.sort-sel:focus, .sort-sel:hover { border-color: rgba(255,255,255,.15); color: var(--text-hi); }
-
-.upload-btn {
-  display: flex; align-items: center; gap: 6px;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  padding: 7px 14px;
-  border-radius: var(--r-md);
-  font-size: 13px;
-  font-weight: 600;
-  transition: background var(--transit), transform var(--transit), box-shadow var(--transit);
-  white-space: nowrap;
-}
-.upload-btn:hover { background: var(--accent-h); transform: translateY(-1px); box-shadow: 0 4px 16px var(--accent-glow); }
-.upload-btn:active { transform: none; box-shadow: none; }
-.pin-filter-btn {
-  background: rgba(255,255,255,.06);
-  border: 1px solid var(--border);
-  color: var(--text-md);
-  padding: 6px 12px;
-  border-radius: var(--r-md);
-  font-size: 12px;
-  font-weight: 600;
-  transition: all var(--transit);
-}
-.pin-filter-btn:hover { border-color: rgba(255,255,255,.15); color: var(--text-hi); }
-.pin-filter-btn.active { background: rgba(250,190,0,.12); border-color: rgba(250,190,0,.3); color: #f5c400; }
-
-/* ── MEDIA GRID ── */
-#media-area { flex: 1; overflow-y: auto; padding: 20px; }
-.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
-.media-card {
-  background: var(--bg-card);
-  border-radius: var(--r-lg);
-  overflow: hidden;
-  cursor: pointer;
-  position: relative;
-  aspect-ratio: 1;
-  border: 2px solid transparent;
-  transition: border-color var(--transit), transform var(--transit), box-shadow var(--transit);
-  user-select: none;
-}
-.media-card:hover { border-color: var(--accent); transform: scale(1.025); box-shadow: 0 8px 32px rgba(0,0,0,.4); }
-.media-card:hover .card-overlay { opacity: 1; }
-.media-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.media-card .vid-thumb { width: 100%; height: 100%; object-fit: cover; display: block; }
-.vid-play-icon {
-  position: absolute;
-  inset: 0;
-  display: flex; align-items: center; justify-content: center;
-  background: rgba(0,0,0,.3);
-  opacity: 1;
-  transition: opacity var(--transit);
-}
-.media-card:hover .vid-play-icon { opacity: 0; }
-.vid-play-circle {
-  width: 44px; height: 44px;
-  background: rgba(0,0,0,.7);
-  border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  backdrop-filter: blur(4px);
-}
-.card-overlay {
-  position: absolute; inset: 0;
-  background: linear-gradient(to top, rgba(0,0,0,.75) 0%, rgba(0,0,0,.2) 50%, transparent 100%);
-  opacity: 0;
-  transition: opacity var(--transit);
-  display: flex; flex-direction: column; justify-content: space-between;
-  padding: 10px;
-}
-.card-overlay-top { display: flex; justify-content: flex-end; gap: 4px; }
-.card-overlay-bottom { }
-.card-filename { color: #fff; font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 2px; }
-.card-meta { color: rgba(255,255,255,.6); font-size: 10px; display: flex; gap: 6px; }
-.card-ov-btn {
-  background: rgba(0,0,0,.65);
-  backdrop-filter: blur(6px);
-  border: none;
-  color: #fff;
-  border-radius: var(--r-sm);
-  padding: 4px 7px;
-  font-size: 12px;
-  display: flex; align-items: center;
-  transition: background var(--transit);
-}
-.card-ov-btn:hover { background: var(--danger); }
-.card-ov-btn.pin-ov:hover { background: rgba(245,196,0,.8); color: #111; }
-.pin-badge {
-  position: absolute; top: 8px; left: 8px;
-  background: rgba(245,196,0,.9);
-  color: #111;
-  border-radius: 4px;
-  padding: 2px 6px;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: .3px;
-}
-.type-badge {
-  position: absolute; bottom: 8px; right: 8px;
-  background: rgba(0,0,0,.75);
-  backdrop-filter: blur(4px);
-  border-radius: 4px;
-  padding: 2px 7px;
-  font-size: 10px;
-  font-weight: 600;
-  color: rgba(255,255,255,.85);
-  display: flex; align-items: center; gap: 4px;
-}
-.size-tag {
-  position: absolute; top: 8px; right: 8px;
-  background: rgba(0,0,0,.6);
-  border-radius: 4px;
-  padding: 2px 5px;
-  font-size: 9px;
-  color: rgba(255,255,255,.7);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Empty channel state */
-.ch-empty {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  padding: 80px 20px; gap: 12px; text-align: center;
-}
-.ch-empty .ce-icon { font-size: 48px; opacity: .2; margin-bottom: 4px; }
-.ch-empty h3 { font-size: 18px; font-weight: 700; color: var(--text-hi); letter-spacing: -.2px; }
-.ch-empty p { color: var(--text-md); font-size: 13px; max-width: 260px; line-height: 1.6; }
-.hidden { display: none !important; }
-
-/* ── DROP OVERLAY ── */
-#drop-overlay {
-  position: fixed; inset: 0;
-  background: rgba(59,130,246,.08);
-  border: 3px dashed var(--accent);
-  display: none; z-index: 500;
-  align-items: center; justify-content: center;
-  flex-direction: column; gap: 12px;
-  pointer-events: none;
-  backdrop-filter: blur(2px);
-}
-#drop-overlay.active { display: flex; }
-#drop-overlay .do-label { font-size: 20px; font-weight: 700; color: var(--accent); letter-spacing: -.2px; }
-#drop-overlay .do-sub { font-size: 13px; color: rgba(59,130,246,.7); }
-
-/* ── UPLOAD TOAST ── */
-#upload-toast {
-  position: fixed; bottom: 24px; right: 24px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-xl);
-  padding: 16px 20px;
-  min-width: 280px; max-width: 360px;
-  z-index: 800;
-  box-shadow: 0 16px 48px rgba(0,0,0,.6);
-  display: none;
-  animation: slideUp .2s ease;
-}
-#upload-toast.visible { display: block; }
-@keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-.toast-title { font-size: 13px; font-weight: 700; color: var(--text-hi); margin-bottom: 10px; }
-.toast-item { margin-bottom: 10px; }
-.toast-item:last-child { margin-bottom: 0; }
-.ti-name { font-size: 11px; color: var(--text-md); margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ti-row { display: flex; align-items: center; gap: 8px; }
-.pb-wrap { flex: 1; background: rgba(255,255,255,.07); border-radius: 99px; height: 4px; overflow: hidden; }
-.pb-fill { height: 4px; border-radius: 99px; background: var(--accent); transition: width .12s; }
-.ti-pct { font-size: 10px; color: var(--text-lo); font-variant-numeric: tabular-nums; width: 30px; text-align: right; flex-shrink: 0; }
-.ti-status { font-size: 10px; margin-top: 3px; color: var(--text-lo); }
-.ti-error { color: var(--danger); }
-
-/* ── CONTEXT MENU ── */
-#ctx-menu {
-  position: fixed;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  padding: 4px;
-  z-index: 900;
-  min-width: 160px;
-  box-shadow: 0 8px 32px rgba(0,0,0,.6);
-  display: none;
-  animation: fadeIn .1s ease;
-}
-#ctx-menu.visible { display: block; }
-@keyframes fadeIn { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
-.ctx-item {
-  display: flex; align-items: center; gap: 8px;
-  padding: 7px 12px;
-  border-radius: var(--r-sm);
-  cursor: pointer;
-  font-size: 13px;
-  color: var(--text-md);
-  transition: background var(--transit), color var(--transit);
-  border: none; background: none; width: 100%; text-align: left;
-}
-.ctx-item:hover { background: rgba(255,255,255,.06); color: var(--text-hi); }
-.ctx-item.danger:hover { background: rgba(239,68,68,.12); color: var(--danger); }
-.ctx-sep { height: 1px; background: var(--border); margin: 3px 4px; }
+/* ── FORMS ── */
+.form-group{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.form-label{font-size:12px;font-weight:600;color:var(--t2)}
+.form-input{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;color:var(--t1);transition:border-color .15s;width:100%}
+.form-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(108,99,255,.15)}
+.form-input::placeholder{color:var(--t3)}
+.form-textarea{resize:vertical;min-height:100px}
+.form-hint{font-size:11px;color:var(--t3)}
 
 /* ── MODALS ── */
-.modal-backdrop {
-  position: fixed; inset: 0;
-  background: rgba(0,0,0,.8);
-  backdrop-filter: blur(3px);
-  z-index: 600;
-  display: flex; align-items: center; justify-content: center;
-}
-.modal-backdrop.hidden { display: none; }
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:1000;display:flex;align-items:center;justify-content:center;animation:fadeIn .15s ease}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:var(--r3);padding:28px;width:100%;max-width:480px;box-shadow:var(--shadow2);animation:slideUp .2s ease}
+.modal-lg{max-width:640px}
+.modal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.modal-title{font-size:18px;font-weight:700;letter-spacing:-.2px}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes slideUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 
-/* Dialog modal */
-.dialog {
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-xl);
-  padding: 24px;
-  width: 380px;
-  box-shadow: 0 24px 64px rgba(0,0,0,.7);
-  animation: popIn .15s ease;
-}
-@keyframes popIn { from { opacity: 0; transform: scale(.96) translateY(-8px); } to { opacity: 1; transform: none; } }
-.dlg-title { font-size: 17px; font-weight: 700; color: var(--text-hi); margin-bottom: 4px; letter-spacing: -.2px; }
-.dlg-desc { font-size: 13px; color: var(--text-md); margin-bottom: 16px; line-height: 1.5; }
-.dlg-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--text-lo); margin-bottom: 6px; }
-.dlg-input {
-  width: 100%;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  color: var(--text-hi);
-  padding: 9px 12px;
-  font-size: 14px;
-  outline: none;
-  margin-bottom: 18px;
-  transition: border-color var(--transit);
-}
-.dlg-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
-.dlg-actions { display: flex; gap: 8px; justify-content: flex-end; }
-.dlg-actions button { padding: 8px 18px; border-radius: var(--r-md); border: none; font-size: 13px; font-weight: 600; transition: all var(--transit); }
-.btn-cancel { background: rgba(255,255,255,.07); color: var(--text-md); }
-.btn-cancel:hover { background: rgba(255,255,255,.12); color: var(--text-hi); }
-.btn-confirm { background: var(--accent); color: #fff; }
-.btn-confirm:hover { background: var(--accent-h); box-shadow: 0 4px 16px var(--accent-glow); }
-.btn-danger { background: var(--danger); color: #fff; }
-.btn-danger:hover { background: var(--danger-h); box-shadow: 0 4px 16px rgba(239,68,68,.3); }
+/* ── AUTH SCREENS ── */
+.auth-wrap{min-height:100vh;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+.auth-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r3);padding:40px;width:100%;max-width:440px;box-shadow:var(--shadow2)}
+.auth-logo{text-align:center;margin-bottom:32px}
+.auth-logo-icon{width:56px;height:56px;background:linear-gradient(135deg,var(--accent),#a78bfa);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 12px}
+.auth-title{font-size:24px;font-weight:800;letter-spacing:-.4px;margin-bottom:4px}
+.auth-sub{font-size:14px;color:var(--t3);text-align:center}
+.auth-divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--t3);font-size:12px}
+.auth-divider::before,.auth-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+.social-btn{width:100%;padding:10px;border-radius:var(--r);background:var(--bg3);border:1px solid var(--border);color:var(--t1);font-weight:500;font-size:13px;display:flex;align-items:center;justify-content:center;gap:8px;transition:all .15s;margin-bottom:8px}
+.social-btn:hover{background:var(--bg4);border-color:var(--border2)}
 
-/* ── IMAGE LIGHTBOX ── */
-#img-backdrop { z-index: 700; }
-#img-modal {
-  display: flex; flex-direction: column; align-items: center;
-  gap: 12px; max-width: 94vw; position: relative;
-}
-#img-el { max-width: 90vw; max-height: 84vh; border-radius: var(--r-lg); object-fit: contain; cursor: zoom-in; transition: transform .2s ease; transform-origin: center; }
-#img-el.zoomed { cursor: zoom-out; }
-.lb-caption { color: var(--text-md); font-size: 13px; text-align: center; }
-.lb-close {
-  position: fixed; top: 16px; right: 20px;
-  background: rgba(0,0,0,.7); border: 1px solid rgba(255,255,255,.1);
-  border-radius: 50%; color: #fff; width: 36px; height: 36px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 16px; transition: background var(--transit);
-  z-index: 710;
-}
-.lb-close:hover { background: rgba(0,0,0,.9); }
+/* ── TABS ── */
+.tabs{display:flex;gap:4px;background:var(--bg3);border-radius:var(--r);padding:4px;margin-bottom:20px}
+.tab{flex:1;padding:7px 12px;border-radius:7px;text-align:center;font-size:13px;font-weight:500;color:var(--t2);cursor:pointer;transition:all .15s}
+.tab.active{background:var(--surface);color:var(--t1);box-shadow:0 1px 4px rgba(0,0,0,.2)}
 
-/* ── VIDEO PLAYER ── */
-#vid-backdrop { z-index: 700; }
-#vid-modal {
-  background: #000;
-  border-radius: var(--r-xl);
-  overflow: hidden;
-  max-width: 90vw;
-  max-height: 90vh;
-  display: flex; flex-direction: column;
-  position: relative;
-  box-shadow: 0 32px 96px rgba(0,0,0,.9);
-  min-width: 360px;
-}
-#vid-player {
-  width: 100%;
-  max-height: 80vh;
-  display: block;
-  background: #000;
-  outline: none;
-}
-.vid-info-bar {
-  background: #0d0d0d;
-  padding: 10px 16px;
-  display: flex; align-items: center; justify-content: space-between;
-  border-top: 1px solid rgba(255,255,255,.06);
-}
-.vid-filename { font-size: 13px; color: var(--text-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
-.vid-size { font-size: 12px; color: var(--text-lo); flex-shrink: 0; }
+/* ── DROPZONE ── */
+.dropzone{border:2px dashed var(--border2);border-radius:var(--r2);padding:40px 20px;text-align:center;cursor:pointer;transition:all .15s}
+.dropzone:hover,.dropzone.active{border-color:var(--accent);background:rgba(108,99,255,.05)}
+.drop-icon{font-size:40px;margin-bottom:12px;opacity:.5}
 
-/* ── RESPONSIVE ── */
-@media (max-width: 768px) {
-  #rail { width: 60px; }
-  :root { --panel-w: 200px; }
-  .srv-btn { width: 40px; height: 40px; font-size: 13px; }
-  .file-search { width: 130px; }
-  .file-search:focus { width: 160px; }
-  #mhdr-count { display: none; }
-}
-@media (max-width: 560px) {
-  #panel { display: none; }
-  .media-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
-}
+/* ── TOAST ── */
+.toast-container{position:fixed;top:16px;right:16px;z-index:2000;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);padding:12px 16px;box-shadow:var(--shadow);display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;animation:slideIn .2s ease;min-width:280px}
+@keyframes slideIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+.toast-success{border-left:3px solid var(--green)}
+.toast-error{border-left:3px solid var(--red)}
+.toast-info{border-left:3px solid var(--blue)}
+
+/* ── PAGE HEADER ── */
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+.page-title{font-size:20px;font-weight:800;letter-spacing:-.3px}
+.page-sub{font-size:13px;color:var(--t3);margin-top:2px}
+.page-actions{display:flex;gap:8px;align-items:center}
+
+/* ── CONTEXT MENU ── */
+.ctx-menu{position:fixed;background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r2);padding:6px;min-width:180px;box-shadow:var(--shadow2);z-index:500;animation:fadeIn .1s ease}
+.ctx-item{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:var(--r);cursor:pointer;color:var(--t2);font-size:13px;transition:all .15s}
+.ctx-item:hover{background:var(--bg4);color:var(--t1)}
+.ctx-item.danger:hover{color:var(--red);background:rgba(248,113,113,.1)}
+.ctx-sep{height:1px;background:var(--border);margin:4px 0}
+
+/* ── MISC ── */
+.tag{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:99px;font-size:11px;font-weight:600;background:var(--bg4);color:var(--t2)}
+.divider{height:1px;background:var(--border);margin:16px 0}
+.empty-state{text-align:center;padding:60px 20px;color:var(--t3)}
+.empty-state .empty-icon{font-size:48px;margin-bottom:12px;opacity:.4}
+.empty-state h3{font-size:16px;font-weight:600;color:var(--t2);margin-bottom:6px}
+.tooltip-wrap{position:relative}
+.tooltip{position:absolute;bottom:calc(100%+6px);left:50%;transform:translateX(-50%);background:#000;color:#fff;padding:4px 8px;border-radius:6px;font-size:11px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .1s}
+.tooltip-wrap:hover .tooltip{opacity:1}
+.flex{display:flex}.flex-col{flex-direction:column}.items-center{align-items:center}.justify-between{justify-content:space-between}.gap-2{gap:8px}.gap-3{gap:12px}.gap-4{gap:16px}.flex-1{flex:1}.min-w-0{min-width:0}
+.mt-1{margin-top:4px}.mt-2{margin-top:8px}.mt-3{margin-top:12px}.mt-4{margin-top:16px}
+.mb-1{margin-bottom:4px}.mb-2{margin-bottom:8px}.mb-3{margin-bottom:12px}.mb-4{margin-bottom:16px}
+.text-sm{font-size:12px}.text-xs{font-size:11px}.text-muted{color:var(--t3)}.text-accent{color:var(--accent2)}.font-bold{font-weight:700}.font-semibold{font-weight:600}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w-full{width:100%}
+.rounded{border-radius:var(--r)}.rounded-full{border-radius:99px}
+.overflow-hidden{overflow:hidden}
+.relative{position:relative}
+.select-none{user-select:none}
 </style>
 </head>
 <body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef,useCallback,createContext,useContext}=React;
 
-<!-- LOADING -->
-<div id="db-loading">
-  <div class="spinner"></div>
-  Opening vault…
-</div>
+// ── Context ──
+const AppCtx=createContext(null);
+function useApp(){return useContext(AppCtx)}
 
-<!-- APP -->
-<div id="app" style="display:none">
+// ── Icons (inline SVG strings rendered as emoji substitutes) ──
+const Icon=({n,size=16,color})=>{
+const icons={
+  vault:'🔐',files:'📁',notes:'📝',passwords:'🔑',bookmarks:'🔖',images:'🖼️',
+  dashboard:'⊞',trash:'🗑️',settings:'⚙️',share:'🤝',search:'🔍',
+  bell:'🔔',plus:'+',menu:'☰',close:'✕',more:'⋯',
+  upload:'⬆',download:'⬇',edit:'✏️',delete:'🗑',move:'↗',copy:'⧉',
+  star:'⭐',starfill:'★',pin:'📌',tag:'🏷️',filter:'⊟',
+  grid:'▦',list:'≡',sort:'⇅',
+  folder:'📂',file:'📄',image:'🖼',video:'🎬',pdf:'📕',doc:'📝',zip:'📦',
+  check:'✓',lock:'🔒',unlock:'🔓',eye:'👁',eyeoff:'🙈',
+  user:'👤',users:'👥',crown:'👑',shield:'🛡',
+  link:'🔗',mail:'📧',phone:'📱',
+  sun:'☀️',moon:'🌙',
+  alert:'⚠️',info:'ℹ️',success:'✅',error:'❌',
+  back:'←',forward:'→',up:'↑',down:'↓',
+  refresh:'↻',logout:'🚪',
+  key:'🗝',two:'📲',device:'💻',history:'🕐',
+  activity:'📊',storage:'💾',
+  drop:'📥',
+};
+return <span style={{fontSize:size,color,lineHeight:1,display:'inline-flex',alignItems:'center'}}>{icons[n]||'•'}</span>;
+};
 
-  <!-- SERVER RAIL -->
-  <div id="rail">
-    <div id="server-icons"></div>
-    <div class="rail-divider"></div>
-    <button class="srv-btn add-srv" id="add-srv-btn" title="New server" onclick="openAddServer()">
-      +
-      <span class="srv-tooltip">New Server</span>
-    </button>
+// ── Toast system ──
+let _setToasts=null;
+function showToast(msg,type='info'){_setToasts&&_setToasts(p=>[...p,{id:Date.now(),msg,type}])}
+function ToastContainer(){
+const [toasts,setToasts]=useState([]);
+useEffect(()=>{_setToasts=setToasts;return()=>{_setToasts=null}},[]);
+useEffect(()=>{
+  if(!toasts.length)return;
+  const t=setTimeout(()=>setToasts(p=>p.slice(1)),3500);
+  return()=>clearTimeout(t);
+},[toasts]);
+return(
+  <div className="toast-container">
+    {toasts.map(t=>(
+      <div key={t.id} className={`toast toast-${t.type}`}>
+        <Icon n={t.type==='success'?'success':t.type==='error'?'error':'info'} size={16}/>
+        {t.msg}
+      </div>
+    ))}
   </div>
+);
+}
 
-  <!-- CHANNEL PANEL -->
-  <div id="panel">
-    <!-- No server selected -->
-    <div id="panel-empty" class="panel-empty" style="flex:1;display:flex">
-      <div class="pe-icon">🗂</div>
-      <div>Select or create a server</div>
-    </div>
+// ── Sample Data ──
+const DEMO_USER={id:'u1',name:'Alex Morgan',email:'alex@example.com',username:'alexm',avatar:null,role:'Owner',plan:'Pro',storage:{used:14.2,total:50},bio:'Personal vault power user 🔐',twoFA:false};
+const DEMO_FILES=[
+  {id:'f1',name:'Project Proposal.pdf',type:'pdf',size:'2.4 MB',modified:'2h ago',starred:true,folder:'Work',tags:['important'],icon:'📕',color:'#f87171'},
+  {id:'f2',name:'Vacation Photos.zip',type:'zip',size:'145 MB',modified:'1d ago',starred:false,folder:'Personal',tags:['travel'],icon:'📦',color:'#fbbf24'},
+  {id:'f3',name:'Budget 2025.xlsx',type:'doc',size:'890 KB',modified:'3d ago',starred:true,folder:'Finance',tags:['finance'],icon:'📗',color:'#22d3a5'},
+  {id:'f4',name:'Design Mockup.fig',type:'file',size:'12 MB',modified:'5d ago',starred:false,folder:'Work',tags:['design'],icon:'🎨',color:'#a78bfa'},
+  {id:'f5',name:'Profile Photo.jpg',type:'image',size:'3.1 MB',modified:'1w ago',starred:false,folder:'Images',tags:['personal'],icon:'🖼',color:'#60a5fa'},
+  {id:'f6',name:'Meeting Notes.md',type:'doc',size:'28 KB',modified:'2w ago',starred:false,folder:'Work',tags:['work'],icon:'📝',color:'#fb923c'},
+];
+const DEMO_NOTES=[
+  {id:'n1',title:'Project Ideas',content:'1. Build a vault app\n2. Learn Rust\n3. Write more docs',modified:'1h ago',starred:true,tags:['ideas'],color:'#6c63ff'},
+  {id:'n2',title:'Shopping List',content:'- Milk\n- Bread\n- Coffee\n- Snacks',modified:'3h ago',starred:false,tags:['personal'],color:'#22d3a5'},
+  {id:'n3',title:'Meeting Agenda',content:'1. Q4 Review\n2. Budget Planning\n3. Team Updates',modified:'1d ago',starred:true,tags:['work'],color:'#fbbf24'},
+  {id:'n4',title:'Book Notes — Atomic Habits',content:'Key insight: 1% better every day\nFocus on systems not goals',modified:'3d ago',starred:false,tags:['learning'],color:'#f87171'},
+];
+const DEMO_PASSWORDS=[
+  {id:'p1',name:'GitHub',username:'alex@example.com',url:'github.com',strength:'strong',modified:'1w ago',icon:'🐙'},
+  {id:'p2',name:'Gmail',username:'alex@example.com',url:'gmail.com',strength:'strong',modified:'2w ago',icon:'📧'},
+  {id:'p3',name:'Netflix',username:'alex@example.com',url:'netflix.com',strength:'medium',modified:'1mo ago',icon:'🎬'},
+  {id:'p4',name:'AWS Console',username:'admin@company.com',url:'console.aws.amazon.com',strength:'strong',modified:'3d ago',icon:'☁️'},
+];
+const DEMO_BOOKMARKS=[
+  {id:'b1',title:'React Docs',url:'react.dev',favicon:'⚛',modified:'1d ago',tags:['dev'],folder:'Dev'},
+  {id:'b2',title:'Tailwind CSS',url:'tailwindcss.com',favicon:'💨',modified:'2d ago',tags:['dev','css'],folder:'Dev'},
+  {id:'b3',title:'Hacker News',url:'news.ycombinator.com',favicon:'🟠',modified:'1h ago',tags:['news'],folder:'News'},
+  {id:'b4',title:'Product Hunt',url:'producthunt.com',favicon:'🐱',modified:'3h ago',tags:['news'],folder:'News'},
+];
+const DEMO_ACTIVITY=[
+  {id:'a1',action:'Uploaded',target:'Project Proposal.pdf',time:'2h ago',icon:'⬆',color:'#22d3a5'},
+  {id:'a2',action:'Shared',target:'Budget 2025.xlsx',time:'5h ago',icon:'🤝',color:'#6c63ff'},
+  {id:'a3',action:'Created note',target:'Project Ideas',time:'1d ago',icon:'📝',color:'#fbbf24'},
+  {id:'a4',action:'Deleted',target:'Old Draft.doc',time:'2d ago',icon:'🗑',color:'#f87171'},
+  {id:'a5',action:'Starred',target:'Profile Photo.jpg',time:'3d ago',icon:'⭐',color:'#fbbf24'},
+];
+const DEMO_NOTIFICATIONS=[
+  {id:'nt1',msg:'Jordan sent you a friend request',time:'5m ago',read:false,type:'user'},
+  {id:'nt2',msg:'Sam shared "Q4 Report.pdf" with you',time:'1h ago',read:false,type:'share'},
+  {id:'nt3',msg:'New login from Chrome on macOS',time:'3h ago',read:true,type:'alert'},
+  {id:'nt4',msg:'Your vault storage is 28% full',time:'1d ago',read:true,type:'info'},
+];
+const DEMO_MEMBERS=[
+  {id:'m1',name:'Alex Morgan',email:'alex@example.com',role:'Owner',avatar:null,status:'online'},
+  {id:'m2',name:'Jordan Lee',email:'jordan@example.com',role:'Admin',avatar:null,status:'online'},
+  {id:'m3',name:'Sam Rivera',email:'sam@example.com',role:'Editor',avatar:null,status:'away'},
+  {id:'m4',name:'Casey Kim',email:'casey@example.com',role:'Viewer',avatar:null,status:'offline'},
+];
 
-    <!-- Server panel content -->
-    <div id="panel-content" style="display:none;flex-direction:column;height:100%">
-      <div class="panel-hdr">
-        <span id="srv-name-hdr" class="panel-hdr-name"></span>
-        <button class="icon-btn" title="Rename server" onclick="renameActiveServer()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-        </button>
-        <button class="icon-btn danger" title="Delete server" onclick="deleteActiveServer()">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
-        </button>
+// ── Avatar ──
+function Av({user,size=32}){
+const initials=(user?.name||'?').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+return(
+  <div className="avatar" style={{width:size,height:size,fontSize:size*.38}}>
+    {initials}
+  </div>
+);
+}
+
+// ── ConfirmModal ──
+function ConfirmModal({title,message,onConfirm,onClose,danger=false}){
+return(
+  <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal" style={{maxWidth:380}} onClick={e=>e.stopPropagation()}>
+      <div className="modal-header">
+        <div className="modal-title">{title}</div>
+        <button className="icon-btn" onClick={onClose}><Icon n="close"/></button>
       </div>
-      <div class="panel-search-wrap">
-        <input class="panel-search" id="ch-search" placeholder="Search channels…" oninput="filterChannels(this.value)">
-      </div>
-      <div class="ch-list">
-        <div class="ch-section-label">Channels</div>
-        <div id="channels-ul"></div>
-        <button class="add-ch-btn" onclick="openAddChannel()">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-          Add channel
-        </button>
+      <p style={{color:'var(--t2)',marginBottom:20,lineHeight:1.6}}>{message}</p>
+      <div className="flex gap-2" style={{justifyContent:'flex-end'}}>
+        <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
+        <button className={`btn ${danger?'btn-danger':'btn-primary'}`} onClick={()=>{onConfirm();onClose()}}>{danger?'Delete':'Confirm'}</button>
       </div>
     </div>
   </div>
+);
+}
 
-  <!-- MAIN CONTENT -->
-  <div id="main">
-    <!-- No server -->
-    <div id="main-no-srv" class="main-empty">
-      <div class="me-icon">🗄</div>
-      <h2>Welcome to Media Vault</h2>
-      <p>Create a server to start organizing your photos and videos.</p>
-      <div class="me-hint">Click + in the left rail to get started</div>
-    </div>
-    <!-- No channel -->
-    <div id="main-no-ch" class="main-empty hidden">
-      <div class="me-icon">📁</div>
-      <h2>No channel selected</h2>
-      <p>Pick a channel from the panel, or add one to this server.</p>
-    </div>
-    <!-- Channel view -->
-    <div id="ch-view" style="display:none;flex-direction:column;height:100%">
-      <div id="main-hdr">
-        <span class="mhdr-hash">#</span>
-        <span id="mhdr-name"></span>
-        <div class="mhdr-sep"></div>
-        <span id="mhdr-count"></span>
-        <div class="mhdr-spacer"></div>
-        <input class="file-search" id="file-search" placeholder="Search files…" oninput="filterFiles(this.value)">
-        <select class="sort-sel" id="sort-sel" onchange="setSortMode(this.value)">
-          <option value="date-desc">Newest first</option>
-          <option value="date-asc">Oldest first</option>
-          <option value="name-asc">Name A–Z</option>
-          <option value="name-desc">Name Z–A</option>
-        </select>
-        <button class="pin-filter-btn" id="pin-filter-btn" onclick="togglePinFilter()">⭐ Pinned</button>
-        <button class="upload-btn" onclick="triggerUpload()">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>
-          Upload
-        </button>
+// ══════════════════════════════════════
+// AUTH SCREENS
+// ══════════════════════════════════════
+function AuthScreen({onLogin}){
+const [screen,setScreen]=useState('login');// login | register | forgot | verify | twofa
+const [showPw,setShowPw]=useState(false);
+const [form,setForm]=useState({username:'',email:'',password:'',confirm:''});
+const set=k=>e=>setForm(p=>({...p,[k]:e.target.value}));
+
+if(screen==='verify') return(
+  <div className="auth-wrap">
+    <div className="auth-card">
+      <div className="auth-logo">
+        <div className="auth-logo-icon">🔐</div>
+        <h1 className="auth-title">Check your email</h1>
+        <p className="auth-sub" style={{marginTop:8}}>We sent a verification link to<br/><strong style={{color:'var(--t1)'}}>alex@example.com</strong></p>
       </div>
-      <div id="media-area">
-        <div class="media-grid" id="media-grid"></div>
-        <div class="ch-empty hidden" id="ch-empty">
-          <div class="ce-icon">📂</div>
-          <h3>Channel is empty</h3>
-          <p>Upload photos and videos here. Drag files in, or use the Upload button.</p>
+      <div style={{textAlign:'center',padding:'20px 0'}}>
+        <div style={{fontSize:64,marginBottom:16}}>📧</div>
+        <p style={{color:'var(--t3)',fontSize:13,lineHeight:1.6}}>Click the link in your email to verify your account. Check your spam folder if you don't see it.</p>
+      </div>
+      <button className="btn btn-primary w-full" style={{justifyContent:'center'}} onClick={()=>setScreen('twofa')}>I've verified my email →</button>
+      <div style={{textAlign:'center',marginTop:16}}>
+        <span style={{color:'var(--t3)',fontSize:13}}>Didn't get it? </span>
+        <a href="#" style={{fontSize:13}} onClick={e=>{e.preventDefault();showToast('Verification email resent','success')}}>Resend email</a>
+      </div>
+    </div>
+  </div>
+);
+
+if(screen==='twofa') return(
+  <div className="auth-wrap">
+    <div className="auth-card">
+      <div className="auth-logo">
+        <div className="auth-logo-icon">📲</div>
+        <h1 className="auth-title">Two-factor auth</h1>
+        <p className="auth-sub" style={{marginTop:8}}>Enter the 6-digit code from your authenticator app</p>
+      </div>
+      <div style={{display:'flex',gap:8,justifyContent:'center',margin:'24px 0'}}>
+        {[0,1,2,3,4,5].map(i=>(
+          <input key={i} maxLength={1} style={{width:44,height:52,textAlign:'center',fontSize:22,fontWeight:700,background:'var(--bg3)',border:'1px solid var(--border)',borderRadius:'var(--r)',color:'var(--t1)'}}/>
+        ))}
+      </div>
+      <button className="btn btn-primary w-full" style={{justifyContent:'center'}} onClick={onLogin}>Verify & sign in</button>
+      <div style={{textAlign:'center',marginTop:16}}>
+        <a href="#" style={{fontSize:13}} onClick={e=>{e.preventDefault();setScreen('login')}}>Use a backup code instead</a>
+      </div>
+    </div>
+  </div>
+);
+
+if(screen==='forgot') return(
+  <div className="auth-wrap">
+    <div className="auth-card">
+      <div className="auth-logo">
+        <div className="auth-logo-icon">🔑</div>
+        <h1 className="auth-title">Reset password</h1>
+        <p className="auth-sub" style={{marginTop:8}}>Enter your email and we'll send a reset link</p>
+      </div>
+      <div className="form-group">
+        <label className="form-label">Email address</label>
+        <input className="form-input" type="email" placeholder="you@example.com"/>
+      </div>
+      <button className="btn btn-primary w-full" style={{justifyContent:'center'}} onClick={()=>{showToast('Reset link sent to your email','success');setScreen('login')}}>Send reset link</button>
+      <div style={{textAlign:'center',marginTop:20}}>
+        <a href="#" onClick={e=>{e.preventDefault();setScreen('login')}} style={{fontSize:13,color:'var(--t3)'}}>← Back to sign in</a>
+      </div>
+    </div>
+  </div>
+);
+
+return(
+  <div className="auth-wrap">
+    <div className="auth-card">
+      <div className="auth-logo">
+        <div className="auth-logo-icon">🔐</div>
+        <h1 className="auth-title">{screen==='login'?'Welcome back':'Create account'}</h1>
+        <p className="auth-sub" style={{marginTop:8}}>{screen==='login'?'Sign in to your personal vault':'Your secure personal storage'}</p>
+      </div>
+      <button className="social-btn"><span>G</span> Continue with Google</button>
+      <button className="social-btn"><span>🐙</span> Continue with GitHub</button>
+      <div className="auth-divider">or with email</div>
+      {screen==='register'&&(
+        <div className="form-group">
+          <label className="form-label">Username</label>
+          <input className="form-input" placeholder="alexmorgan" value={form.username} onChange={set('username')}/>
+        </div>
+      )}
+      <div className="form-group">
+        <label className="form-label">Email address</label>
+        <input className="form-input" type="email" placeholder="you@example.com" value={form.email} onChange={set('email')}/>
+      </div>
+      <div className="form-group">
+        <label className="form-label">Password</label>
+        <div className="relative">
+          <input className="form-input" type={showPw?'text':'password'} placeholder="••••••••" value={form.password} onChange={set('password')} style={{paddingRight:40}}/>
+          <button style={{position:'absolute',right:10,top:'50%',transform:'translateY(-50%)',background:'none',color:'var(--t3)',fontSize:16}} onClick={()=>setShowPw(p=>!p)}><Icon n={showPw?'eyeoff':'eye'} size={14}/></button>
+        </div>
+      </div>
+      {screen==='register'&&(
+        <>
+        <div className="form-group">
+          <label className="form-label">Confirm password</label>
+          <input className="form-input" type="password" placeholder="••••••••" value={form.confirm} onChange={set('confirm')}/>
+        </div>
+        <div className="form-group" style={{marginBottom:20}}>
+          <label style={{display:'flex',gap:8,alignItems:'flex-start',cursor:'pointer',fontSize:13,color:'var(--t2)'}}>
+            <input type="checkbox" style={{marginTop:2}}/>
+            I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>
+          </label>
+        </div>
+        </>
+      )}
+      {screen==='login'&&(
+        <div style={{display:'flex',justifyContent:'flex-end',marginBottom:16}}>
+          <a href="#" onClick={e=>{e.preventDefault();setScreen('forgot')}} style={{fontSize:12,color:'var(--t3)'}}>Forgot password?</a>
+        </div>
+      )}
+      <button className="btn btn-primary w-full" style={{justifyContent:'center',padding:'11px 0'}}
+        onClick={()=>{if(screen==='register'){setScreen('verify')}else{onLogin()}}}>
+        {screen==='login'?'Sign in':'Create account'}
+      </button>
+      <div className="auth-divider"/>
+      <p style={{textAlign:'center',fontSize:13,color:'var(--t3)'}}>
+        {screen==='login'?'No account? ':'Already have one? '}
+        <a href="#" onClick={e=>{e.preventDefault();setScreen(screen==='login'?'register':'login')}}>
+          {screen==='login'?'Sign up free':'Sign in'}
+        </a>
+      </p>
+    </div>
+  </div>
+);
+}
+
+// ══════════════════════════════════════
+// SIDEBAR
+// ══════════════════════════════════════
+function Sidebar(){
+const {page,setPage,dark,setDark,setScreen,notifCount}=useApp();
+const [collapsed,setCollapsed]=useState(false);
+const nav=[
+  {section:'Main'},
+  {key:'dashboard',label:'Dashboard',icon:'dashboard'},
+  {key:'files',label:'My Files',icon:'files'},
+  {key:'notes',label:'Notes',icon:'notes'},
+  {key:'passwords',label:'Passwords',icon:'passwords'},
+  {key:'bookmarks',label:'Bookmarks',icon:'bookmarks'},
+  {key:'images',label:'Images',icon:'images'},
+  {section:'Vault'},
+  {key:'sharing',label:'Sharing',icon:'share'},
+  {key:'trash',label:'Trash',icon:'trash'},
+  {section:'Account'},
+  {key:'settings',label:'Settings',icon:'settings'},
+  {key:'admin',label:'Admin Panel',icon:'crown'},
+];
+return(
+  <div className={`sidebar${collapsed?' collapsed':''}`}>
+    <div className="sb-logo">
+      <div className="sb-logo-icon">🔐</div>
+      {!collapsed&&<span className="sb-logo-text">Vault</span>}
+      <button style={{marginLeft:'auto',background:'none',color:'var(--t3)',fontSize:18}} onClick={()=>setCollapsed(p=>!p)}>{collapsed?'→':'←'}</button>
+    </div>
+    <div className="sb-nav">
+      {nav.map((n,i)=>{
+        if(n.section) return collapsed?null:<div key={i} className="sb-section">{n.section}</div>;
+        return(
+          <div key={n.key} className={`sb-item${page===n.key?' active':''}`} onClick={()=>setPage(n.key)} title={collapsed?n.label:''}>
+            <span className="sb-icon"><Icon n={n.icon} size={16}/></span>
+            {!collapsed&&<span className="sb-label">{n.label}</span>}
+            {!collapsed&&n.key==='trash'&&<span className="sb-badge">3</span>}
+          </div>
+        );
+      })}
+    </div>
+    <div className="sb-user">
+      <Av user={DEMO_USER} size={32}/>
+      {!collapsed&&(
+        <div className="sb-user-info flex-1 min-w-0">
+          <div className="sb-user-name">{DEMO_USER.name}</div>
+          <div className="sb-user-role">{DEMO_USER.role}</div>
+        </div>
+      )}
+      {!collapsed&&(
+        <button className="icon-btn" onClick={()=>setScreen('auth')} title="Sign out" style={{width:28,height:28}}>
+          <Icon n="logout" size={14}/>
+        </button>
+      )}
+    </div>
+  </div>
+);
+}
+
+// ══════════════════════════════════════
+// TOPBAR
+// ══════════════════════════════════════
+function Topbar(){
+const {page,dark,setDark,notifCount,setPage}=useApp();
+const [notifOpen,setNotifOpen]=useState(false);
+const titles={dashboard:'Dashboard',files:'My Files',notes:'Notes',passwords:'Passwords',bookmarks:'Bookmarks',images:'Images',sharing:'Sharing',trash:'Trash',settings:'Settings',admin:'Admin Panel'};
+return(
+  <div className="topbar">
+    <div style={{fontSize:16,fontWeight:700,color:'var(--t1)'}}>{titles[page]||'Vault'}</div>
+    <div className="search-bar">
+      <span className="search-icon">🔍</span>
+      <input placeholder="Search everything…"/>
+    </div>
+    <div className="tb-actions">
+      <button className="icon-btn" onClick={()=>setDark(p=>!p)} title={dark?'Light mode':'Dark mode'}>
+        <Icon n={dark?'sun':'moon'} size={16}/>
+      </button>
+      <div style={{position:'relative'}}>
+        <button className="icon-btn" onClick={()=>setNotifOpen(p=>!p)}>
+          <Icon n="bell" size={16}/>
+          {notifCount>0&&<span className="notif-dot"/>}
+        </button>
+        {notifOpen&&(
+          <div style={{position:'absolute',top:'calc(100%+8px)',right:0,width:320,background:'var(--surface2)',border:'1px solid var(--border2)',borderRadius:'var(--r2)',boxShadow:'var(--shadow2)',zIndex:400,overflow:'hidden'}}>
+            <div style={{padding:'12px 16px',borderBottom:'1px solid var(--border)',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+              <span style={{fontWeight:700}}>Notifications</span>
+              <button style={{fontSize:11,color:'var(--accent)',background:'none'}} onClick={()=>showToast('All marked as read','success')}>Mark all read</button>
+            </div>
+            {DEMO_NOTIFICATIONS.map(n=>(
+              <div key={n.id} className="list-item" style={{padding:'10px 16px',borderBottom:'1px solid var(--border)',background:n.read?'transparent':'rgba(108,99,255,.05)'}}>
+                <div style={{width:8,height:8,borderRadius:'50%',background:n.read?'transparent':'var(--accent)',flexShrink:0,marginTop:2}}/>
+                <div className="flex-1 min-w-0">
+                  <div style={{fontSize:13}}>{n.msg}</div>
+                  <div style={{fontSize:11,color:'var(--t3)',marginTop:2}}>{n.time}</div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <button className="btn btn-primary btn-sm" onClick={()=>showToast('Upload dialog opened','info')}>
+        <Icon n="upload" size={12}/> Upload
+      </button>
+    </div>
+  </div>
+);
+}
+
+// ══════════════════════════════════════
+// DASHBOARD
+// ══════════════════════════════════════
+function Dashboard(){
+const {setPage}=useApp();
+const used=DEMO_USER.storage.used,total=DEMO_USER.storage.total;
+const pct=Math.round(used/total*100);
+return(
+  <div className="content">
+    {/* Welcome */}
+    <div style={{marginBottom:24}}>
+      <h2 style={{fontSize:22,fontWeight:800,letterSpacing:'-.3px'}}>Good morning, {DEMO_USER.name.split(' ')[0]} 👋</h2>
+      <p style={{color:'var(--t3)',marginTop:4}}>Here's what's happening in your vault today.</p>
+    </div>
+
+    {/* Stats */}
+    <div className="grid grid-4 mb-4">
+      {[
+        {label:'Total Files',value:'142',change:'+8 this week',icon:'📁',color:'#6c63ff'},
+        {label:'Notes',value:'24',change:'+2 today',icon:'📝',color:'#22d3a5'},
+        {label:'Passwords',value:'38',change:'2 weak',icon:'🔑',color:'#fbbf24'},
+        {label:'Bookmarks',value:'67',change:'+5 this week',icon:'🔖',color:'#f87171'},
+      ].map(s=>(
+        <div key={s.label} className="card stat-card">
+          <div className="flex items-center justify-between mb-2">
+            <span style={{fontSize:24}}>{s.icon}</span>
+            <span className="badge badge-purple">{s.change}</span>
+          </div>
+          <div className="stat-value" style={{color:s.color}}>{s.value}</div>
+          <div className="stat-label">{s.label}</div>
+        </div>
+      ))}
+    </div>
+
+    <div className="grid grid-2 mb-4" style={{gridTemplateColumns:'1fr 320px'}}>
+      {/* Recent Files */}
+      <div className="card">
+        <div className="flex items-center justify-between mb-3">
+          <span style={{fontWeight:700}}>Recent files</span>
+          <button className="btn btn-ghost btn-sm" onClick={()=>setPage('files')}>View all</button>
+        </div>
+        {DEMO_FILES.slice(0,4).map(f=>(
+          <div key={f.id} className="list-item">
+            <div className="list-item-icon" style={{background:f.color+'22'}}><span style={{fontSize:20}}>{f.icon}</span></div>
+            <div className="list-item-info">
+              <div className="list-item-name">{f.name}</div>
+              <div className="list-item-meta">{f.size} · {f.modified}</div>
+            </div>
+            {f.starred&&<Icon n="starfill" size={14} color="#fbbf24"/>}
+          </div>
+        ))}
+      </div>
+
+      {/* Storage & Activity */}
+      <div className="flex flex-col gap-3">
+        <div className="card">
+          <div className="flex items-center justify-between mb-3">
+            <span style={{fontWeight:700}}>Storage</span>
+            <span className="badge badge-purple">{DEMO_USER.plan}</span>
+          </div>
+          <div className="flex items-center justify-between mb-2">
+            <span style={{fontSize:13,color:'var(--t2)'}}>{used} GB used</span>
+            <span style={{fontSize:12,color:'var(--t3)'}}>{total} GB total</span>
+          </div>
+          <div className="progress mb-2">
+            <div className="progress-fill" style={{width:`${pct}%`,background:'linear-gradient(90deg,var(--accent),#a78bfa)'}}/>
+          </div>
+          <div style={{fontSize:12,color:'var(--t3)'}}>{pct}% of your storage used · {(total-used).toFixed(1)} GB free</div>
+          <button className="btn btn-ghost btn-sm mt-3">Upgrade storage</button>
+        </div>
+        <div className="card flex-1">
+          <div style={{fontWeight:700,marginBottom:12}}>Quick actions</div>
+          <div className="grid grid-2" style={{gap:8}}>
+            {[
+              {label:'New note',icon:'📝',action:()=>setPage('notes')},
+              {label:'Upload file',icon:'⬆',action:()=>showToast('Upload started','info')},
+              {label:'Add password',icon:'🔑',action:()=>setPage('passwords')},
+              {label:'Save bookmark',icon:'🔖',action:()=>setPage('bookmarks')},
+            ].map(a=>(
+              <button key={a.label} onClick={a.action} style={{background:'var(--bg3)',border:'1px solid var(--border)',borderRadius:'var(--r)',padding:'10px 8px',display:'flex',flexDirection:'column',alignItems:'center',gap:6,cursor:'pointer',color:'var(--t2)',fontSize:12,fontWeight:500,transition:'all .15s'}}
+                onMouseOver={e=>e.currentTarget.style.background='var(--bg4)'}
+                onMouseOut={e=>e.currentTarget.style.background='var(--bg3)'}>
+                <span style={{fontSize:20}}>{a.icon}</span>{a.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </div>
-  </div>
-</div>
 
-<!-- DROP OVERLAY -->
-<div id="drop-overlay">
-  <div style="font-size:48px">📥</div>
-  <div class="do-label">Drop to upload</div>
-  <div class="do-sub">Photos and videos up to 1 GB each</div>
-</div>
-
-<!-- IMAGE LIGHTBOX -->
-<div class="modal-backdrop hidden" id="img-backdrop" onclick="closeImgLb(event)">
-  <button class="lb-close" onclick="closeImgForce()">✕</button>
-  <div id="img-modal">
-    <img id="img-el" src="" alt="" onclick="toggleZoom()">
-    <div class="lb-caption" id="img-caption"></div>
-  </div>
-</div>
-
-<!-- VIDEO PLAYER -->
-<div class="modal-backdrop hidden" id="vid-backdrop" onclick="closeVidLb(event)">
-  <button class="lb-close" onclick="closeVidForce()">✕</button>
-  <div id="vid-modal">
-    <video id="vid-player"
-      controls
-      playsinline
-      preload="metadata"
-    ></video>
-    <div class="vid-info-bar">
-      <span class="vid-filename" id="vid-filename"></span>
-      <span class="vid-size" id="vid-size"></span>
+    {/* Activity feed */}
+    <div className="card">
+      <div className="flex items-center justify-between mb-3">
+        <span style={{fontWeight:700}}>Recent activity</span>
+        <button className="btn btn-ghost btn-sm">View all</button>
+      </div>
+      <div style={{display:'flex',flexDirection:'column',gap:2}}>
+        {DEMO_ACTIVITY.map(a=>(
+          <div key={a.id} className="list-item">
+            <div style={{width:32,height:32,borderRadius:'50%',background:a.color+'22',display:'flex',alignItems:'center',justifyContent:'center',fontSize:16,flexShrink:0}}>{a.icon}</div>
+            <div className="flex-1 min-w-0">
+              <span style={{fontWeight:500}}>{a.action}</span>
+              <span style={{color:'var(--t2)'}}> · {a.target}</span>
+            </div>
+            <span style={{fontSize:12,color:'var(--t3)',flexShrink:0}}>{a.time}</span>
+          </div>
+        ))}
+      </div>
     </div>
   </div>
-</div>
+);
+}
 
-<!-- DIALOG -->
-<div class="modal-backdrop hidden" id="dlg-backdrop">
-  <div class="dialog">
-    <div class="dlg-title" id="dlg-title"></div>
-    <div class="dlg-desc" id="dlg-desc"></div>
-    <div class="dlg-label" id="dlg-label" style="display:none">Name</div>
-    <input type="text" class="dlg-input" id="dlg-input" style="display:none" placeholder="">
-    <div class="dlg-actions" id="dlg-actions"></div>
+// ══════════════════════════════════════
+// FILES
+// ══════════════════════════════════════
+function Files(){
+const [view,setView]=useState('grid');
+const [files,setFiles]=useState(DEMO_FILES);
+const [selected,setSelected]=useState([]);
+const [newFolderOpen,setNewFolderOpen]=useState(false);
+const [uploadOpen,setUploadOpen]=useState(false);
+const [confirmDelete,setConfirmDelete]=useState(null);
+const [ctx,setCtx]=useState(null);
+const folders=['All','Work','Personal','Finance','Images'];
+const [activeFolder,setActiveFolder]=useState('All');
+
+const filtered=activeFolder==='All'?files:files.filter(f=>f.folder===activeFolder);
+
+const handleCtx=(e,file)=>{e.preventDefault();setCtx({x:e.clientX,y:e.clientY,file})};
+const toggleStar=id=>setFiles(p=>p.map(f=>f.id===id?{...f,starred:!f.starred}:f));
+
+return(
+  <div className="content">
+    <div className="page-header">
+      <div>
+        <div className="page-title">My Files</div>
+        <div className="page-sub">{files.length} files · {DEMO_USER.storage.used} GB used</div>
+      </div>
+      <div className="page-actions">
+        <button className="btn btn-ghost btn-sm" onClick={()=>setNewFolderOpen(true)}><Icon n="folder" size={13}/>New folder</button>
+        <button className="btn btn-primary btn-sm" onClick={()=>setUploadOpen(true)}><Icon n="upload" size={13}/>Upload files</button>
+      </div>
+    </div>
+
+    {/* Folder tabs */}
+    <div style={{display:'flex',gap:8,marginBottom:16,flexWrap:'wrap'}}>
+      {folders.map(f=>(
+        <button key={f} onClick={()=>setActiveFolder(f)} className={`badge ${activeFolder===f?'badge-purple':''}`} style={{cursor:'pointer',padding:'5px 12px',fontSize:12}}>
+          {f==='All'?'📁':''} {f}
+        </button>
+      ))}
+      <div style={{marginLeft:'auto',display:'flex',gap:4}}>
+        <button className="icon-btn" style={{width:32,height:32,background:view==='grid'?'var(--accent)':'var(--bg3)',color:view==='grid'?'#fff':'var(--t2)',borderColor:view==='grid'?'var(--accent)':'var(--border)'}} onClick={()=>setView('grid')}><Icon n="grid" size={14}/></button>
+        <button className="icon-btn" style={{width:32,height:32,background:view==='list'?'var(--accent)':'var(--bg3)',color:view==='list'?'#fff':'var(--t2)',borderColor:view==='list'?'var(--accent)':'var(--border)'}} onClick={()=>setView('list')}><Icon n="list" size={14}/></button>
+      </div>
+    </div>
+
+    {/* Starred */}
+    <div style={{marginBottom:20}}>
+      <div style={{fontSize:12,fontWeight:700,color:'var(--t3)',marginBottom:8,textTransform:'uppercase',letterSpacing:'.6px'}}>Starred</div>
+      <div style={{display:'flex',gap:8,overflowX:'auto',paddingBottom:4}}>
+        {files.filter(f=>f.starred).map(f=>(
+          <div key={f.id} className="card card-sm" style={{minWidth:150,cursor:'pointer',flexShrink:0}}>
+            <div style={{display:'flex',alignItems:'center',gap:8}}>
+              <span style={{fontSize:20}}>{f.icon}</span>
+              <div className="min-w-0">
+                <div style={{fontSize:12,fontWeight:600,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{f.name}</div>
+                <div style={{fontSize:11,color:'var(--t3)'}}>{f.size}</div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* File grid / list */}
+    {view==='grid'?(
+      <div className="grid grid-auto">
+        {filtered.map(f=>(
+          <div key={f.id} className="file-card" onContextMenu={e=>handleCtx(e,f)}>
+            <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}}>
+              <div className="file-icon-wrap" style={{background:f.color+'22'}}>
+                <span style={{fontSize:24}}>{f.icon}</span>
+              </div>
+              <button className="icon-btn" style={{width:28,height:28}} onClick={()=>toggleStar(f.id)}>
+                <Icon n={f.starred?'starfill':'star'} size={13} color={f.starred?'#fbbf24':undefined}/>
+              </button>
+            </div>
+            <div className="file-name">{f.name}</div>
+            <div className="file-meta">{f.size} · {f.modified}</div>
+            {f.tags.map(t=><span key={t} className="tag" style={{marginTop:6,marginRight:3}}>{t}</span>)}
+            <div className="file-actions">
+              <button className="icon-btn" style={{width:28,height:28}} onClick={()=>showToast('Download started','success')}><Icon n="download" size={12}/></button>
+              <button className="icon-btn" style={{width:28,height:28}} onClick={()=>showToast('Sharing options opened','info')}><Icon n="share" size={12}/></button>
+              <button className="icon-btn" style={{width:28,height:28}} onClick={()=>setConfirmDelete(f.id)}><Icon n="delete" size={12}/></button>
+            </div>
+          </div>
+        ))}
+        {/* Upload card */}
+        <div className="file-card" style={{border:'2px dashed var(--border2)',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:8,cursor:'pointer',minHeight:140}} onClick={()=>setUploadOpen(true)}>
+          <span style={{fontSize:28,opacity:.4}}>+</span>
+          <span style={{fontSize:12,color:'var(--t3)',fontWeight:500}}>Upload file</span>
+        </div>
+      </div>
+    ):(
+      <div className="card" style={{padding:0,overflow:'hidden'}}>
+        <div style={{padding:'10px 16px',borderBottom:'1px solid var(--border)',display:'grid',gridTemplateColumns:'1fr 100px 100px 80px',gap:12,fontSize:11,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:'.5px'}}>
+          <span>Name</span><span>Size</span><span>Modified</span><span>Actions</span>
+        </div>
+        {filtered.map(f=>(
+          <div key={f.id} className="list-item" style={{padding:'10px 16px',borderBottom:'1px solid var(--border)',display:'grid',gridTemplateColumns:'1fr 100px 100px 80px',gap:12,borderRadius:0}} onContextMenu={e=>handleCtx(e,f)}>
+            <div style={{display:'flex',alignItems:'center',gap:10,minWidth:0}}>
+              <span style={{fontSize:20}}>{f.icon}</span>
+              <div className="min-w-0">
+                <div style={{fontSize:13,fontWeight:500,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{f.name}</div>
+                <div style={{fontSize:11,color:'var(--t3)'}}>{f.folder}</div>
+              </div>
+            </div>
+            <span style={{fontSize:13,color:'var(--t2)',alignSelf:'center'}}>{f.size}</span>
+            <span style={{fontSize:13,color:'var(--t2)',alignSelf:'center'}}>{f.modified}</span>
+            <div style={{display:'flex',gap:4,alignSelf:'center'}}>
+              <button className="icon-btn" style={{width:28,height:28}} onClick={()=>showToast('Downloaded','success')}><Icon n="download" size={12}/></button>
+              <button className="icon-btn" style={{width:28,height:28}} onClick={()=>setConfirmDelete(f.id)}><Icon n="delete" size={12}/></button>
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+
+    {/* Upload Modal */}
+    {uploadOpen&&(
+      <div className="modal-backdrop" onClick={()=>setUploadOpen(false)}>
+        <div className="modal" onClick={e=>e.stopPropagation()}>
+          <div className="modal-header">
+            <div className="modal-title">Upload files</div>
+            <button className="icon-btn" onClick={()=>setUploadOpen(false)}><Icon n="close"/></button>
+          </div>
+          <div className="dropzone" onClick={()=>showToast('File picker opened','info')}>
+            <div className="drop-icon">📥</div>
+            <div style={{fontWeight:600,marginBottom:4}}>Drop files here or click to browse</div>
+            <div style={{fontSize:12,color:'var(--t3)'}}>Supports all file types up to 1 GB each</div>
+          </div>
+          <div className="flex gap-2 mt-3">
+            <div className="form-group flex-1" style={{marginBottom:0}}>
+              <select className="form-input"><option>Work</option><option>Personal</option><option>Finance</option></select>
+            </div>
+            <button className="btn btn-primary" onClick={()=>{setUploadOpen(false);showToast('Files uploaded successfully','success')}}><Icon n="upload" size={13}/>Upload</button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* New Folder Modal */}
+    {newFolderOpen&&(
+      <div className="modal-backdrop" onClick={()=>setNewFolderOpen(false)}>
+        <div className="modal" style={{maxWidth:360}} onClick={e=>e.stopPropagation()}>
+          <div className="modal-header">
+            <div className="modal-title">New folder</div>
+            <button className="icon-btn" onClick={()=>setNewFolderOpen(false)}><Icon n="close"/></button>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Folder name</label>
+            <input className="form-input" placeholder="My Folder" autoFocus/>
+          </div>
+          <div className="flex gap-2" style={{justifyContent:'flex-end'}}>
+            <button className="btn btn-ghost" onClick={()=>setNewFolderOpen(false)}>Cancel</button>
+            <button className="btn btn-primary" onClick={()=>{setNewFolderOpen(false);showToast('Folder created','success')}}>Create</button>
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* Context menu */}
+    {ctx&&(
+      <>
+      <div style={{position:'fixed',inset:0,zIndex:499}} onClick={()=>setCtx(null)}/>
+      <div className="ctx-menu" style={{top:ctx.y,left:ctx.x}}>
+        {[
+          {label:'Open',icon:'📄',action:()=>showToast('Opening file…','info')},
+          {label:'Download',icon:'⬇',action:()=>showToast('Downloading…','success')},
+          {label:'Share',icon:'🤝',action:()=>showToast('Share dialog opened','info')},
+          {label:'Rename',icon:'✏️',action:()=>showToast('Rename mode','info')},
+          {label:'Move to…',icon:'↗',action:()=>showToast('Move dialog opened','info')},
+          {label:'Copy',icon:'⧉',action:()=>showToast('Copied','success')},
+          {label:'Add to starred',icon:'⭐',action:()=>{toggleStar(ctx.file.id);showToast('Starred!','success')}},
+          'sep',
+          {label:'Delete',icon:'🗑',danger:true,action:()=>setConfirmDelete(ctx.file.id)},
+        ].map((item,i)=>{
+          if(item==='sep') return <div key={i} className="ctx-sep"/>;
+          return(
+            <div key={i} className={`ctx-item${item.danger?' danger':''}`} onClick={()=>{item.action();setCtx(null)}}>
+              <span>{item.icon}</span>{item.label}
+            </div>
+          );
+        })}
+      </div>
+      </>
+    )}
+
+    {/* Confirm delete */}
+    {confirmDelete&&(
+      <ConfirmModal title="Delete file?" message="This file will be moved to the Trash. You can restore it within 30 days."
+        onConfirm={()=>{setFiles(p=>p.filter(f=>f.id!==confirmDelete));showToast('File moved to trash','success')}}
+        onClose={()=>setConfirmDelete(null)} danger/>
+    )}
   </div>
-</div>
-
-<!-- CONTEXT MENU -->
-<div id="ctx-menu"></div>
-
-<!-- UPLOAD TOAST -->
-<div id="upload-toast">
-  <div class="toast-title">Uploading files</div>
-  <div id="upload-items"></div>
-</div>
-
-<input type="file" id="file-input" multiple accept="image/*,video/*" style="display:none" onchange="handleFileInput(this.files)">
-
-<script>
-// ══════════════════════════════════════════
-// IndexedDB
-// ══════════════════════════════════════════
-const DB_NAME = 'media-vault-v4', DB_VER = 1;
-let db = null;
-
-function openDB() {
-  return new Promise((res, rej) => {
-    const r = indexedDB.open(DB_NAME, DB_VER);
-    r.onupgradeneeded = e => {
-      const d = e.target.result;
-      if (!d.objectStoreNames.contains('servers')) d.createObjectStore('servers', { keyPath: 'id' });
-      if (!d.objectStoreNames.contains('channels')) {
-        const s = d.createObjectStore('channels', { keyPath: 'id' });
-        s.createIndex('serverId', 'serverId');
-      }
-      if (!d.objectStoreNames.contains('media')) {
-        const s = d.createObjectStore('media', { keyPath: 'id' });
-        s.createIndex('channelId', 'channelId');
-      }
-    };
-    r.onsuccess = e => res(e.target.result);
-    r.onerror = e => rej(e.target.error);
-  });
-}
-function store(name, mode) { return db.transaction([name], mode).objectStore(name); }
-function dbGetAll(s) { return new Promise((res,rej) => { const r=store(s,'readonly').getAll(); r.onsuccess=e=>res(e.target.result); r.onerror=e=>rej(e.target.error); }); }
-function dbByIdx(s,idx,v) { return new Promise((res,rej) => { const r=store(s,'readonly').index(idx).getAll(v); r.onsuccess=e=>res(e.target.result); r.onerror=e=>rej(e.target.error); }); }
-function dbPut(s,o) { return new Promise((res,rej) => { const r=store(s,'readwrite').put(o); r.onsuccess=()=>res(); r.onerror=e=>rej(e.target.error); }); }
-function dbDel(s,k) { return new Promise((res,rej) => { const r=store(s,'readwrite').delete(k); r.onsuccess=()=>res(); r.onerror=e=>rej(e.target.error); }); }
-
-// ══════════════════════════════════════════
-// State
-// ══════════════════════════════════════════
-let servers = [];
-let activeServerId = null;
-let activeChannelId = null;
-let activeMedia = [];
-let blobCache = {};
-let sortMode = 'date-desc';
-let pinOnly = false;
-let fileSearch = '';
-let chSearch = '';
-let dlgResolve = null;
-let ctxTarget = null;
-
-// ══════════════════════════════════════════
-// Gradient from string (for server icons)
-// ══════════════════════════════════════════
-function strGradient(str) {
-  let h1 = 0, h2 = 0;
-  for (let i = 0; i < str.length; i++) { h1 = (h1 * 31 + str.charCodeAt(i)) >>> 0; h2 = (h2 * 37 + str.charCodeAt(i*2||0)) >>> 0; }
-  const hue1 = h1 % 360, hue2 = (hue1 + 60 + (h2 % 60)) % 360;
-  return `linear-gradient(135deg, hsl(${hue1},70%,45%), hsl(${hue2},70%,55%))`;
-}
-function strInitials(str) {
-  return str.split(' ').slice(0,2).map(w=>w[0]?.toUpperCase()||'').join('') || '?';
+);
 }
 
-// ══════════════════════════════════════════
-// Blob URL cache
-// ══════════════════════════════════════════
-function getBlobUrl(item) {
-  if (blobCache[item.id]) return blobCache[item.id];
-  const url = URL.createObjectURL(item.blob);
-  blobCache[item.id] = url;
-  return url;
-}
-function revokeAll() {
-  Object.values(blobCache).forEach(u => URL.revokeObjectURL(u));
-  blobCache = {};
-}
+// ══════════════════════════════════════
+// NOTES
+// ══════════════════════════════════════
+function Notes(){
+const [notes,setNotes]=useState(DEMO_NOTES);
+const [active,setActive]=useState(notes[0]);
+const [editing,setEditing]=useState(false);
+const [editContent,setEditContent]=useState('');
+const [newNote,setNewNote]=useState(false);
+const [newTitle,setNewTitle]=useState('');
+const colors=['#6c63ff','#22d3a5','#fbbf24','#f87171','#60a5fa','#fb923c','#a78bfa'];
 
-// ══════════════════════════════════════════
-// Rail render
-// ══════════════════════════════════════════
-function renderRail() {
-  const el = document.getElementById('server-icons');
-  el.innerHTML = '';
-  servers.forEach(s => {
-    const btn = document.createElement('button');
-    btn.className = 'srv-btn' + (s.id === activeServerId ? ' active' : '');
-    btn.style.background = strGradient(s.name);
-    btn.textContent = strInitials(s.name);
-    btn.innerHTML = strInitials(s.name) + `<span class="srv-tooltip">${esc(s.name)}</span>`;
-    btn.addEventListener('click', () => selectServer(s.id));
-    btn.addEventListener('contextmenu', e => { e.preventDefault(); showCtxServer(e, s.id); });
-    el.appendChild(btn);
-  });
-}
+const startEdit=n=>{setActive(n);setEditing(true);setEditContent(n.content)};
+const saveEdit=()=>{
+  setNotes(p=>p.map(n=>n.id===active.id?{...n,content:editContent,modified:'Just now'}:n));
+  setActive(a=>({...a,content:editContent,modified:'Just now'}));
+  setEditing(false);showToast('Note saved','success');
+};
+const createNote=()=>{
+  if(!newTitle.trim())return;
+  const n={id:'n'+Date.now(),title:newTitle,content:'',modified:'Just now',starred:false,tags:[],color:colors[Math.floor(Math.random()*colors.length)]};
+  setNotes(p=>[n,...p]);setActive(n);setNewNote(false);setNewTitle('');setEditing(true);setEditContent('');
+};
+return(
+  <div style={{display:'flex',height:'100%',overflow:'hidden'}}>
+    {/* Notes list */}
+    <div style={{width:260,background:'var(--bg2)',borderRight:'1px solid var(--border)',display:'flex',flexDirection:'column',flexShrink:0}}>
+      <div style={{padding:'16px 12px',borderBottom:'1px solid var(--border)',display:'flex',gap:8,alignItems:'center'}}>
+        <span style={{fontWeight:700,flex:1}}>Notes</span>
+        <button className="btn btn-primary btn-sm" onClick={()=>setNewNote(true)}>+ New</button>
+      </div>
+      <div style={{flex:1,overflowY:'auto',padding:8}}>
+        {notes.map(n=>(
+          <div key={n.id} onClick={()=>{setActive(n);setEditing(false)}}
+            style={{padding:'10px 12px',borderRadius:'var(--r)',cursor:'pointer',marginBottom:4,background:active?.id===n.id?'var(--bg4)':'transparent',borderLeft:`3px solid ${n.color}`,transition:'background .15s'}}>
+            <div style={{fontWeight:600,fontSize:13,marginBottom:3,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{n.title}</div>
+            <div style={{fontSize:11,color:'var(--t3)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{n.content.slice(0,40)||'Empty note'}</div>
+            <div style={{fontSize:10,color:'var(--t3)',marginTop:4}}>{n.modified}</div>
+          </div>
+        ))}
+      </div>
+    </div>
 
-// ══════════════════════════════════════════
-// Server CRUD
-// ══════════════════════════════════════════
-async function openAddServer() {
-  const name = await showInputDlg('Create server', 'Give your server a name.', 'My Photos', 'Create');
-  if (!name) return;
-  const s = { id: 'sv_' + Date.now(), name };
-  servers.push(s);
-  await dbPut('servers', s);
-  renderRail();
-  selectServer(s.id);
-}
-
-async function renameActiveServer() {
-  const s = servers.find(x => x.id === activeServerId);
-  if (!s) return;
-  const name = await showInputDlg('Rename server', '', s.name, 'Save');
-  if (!name) return;
-  s.name = name;
-  await dbPut('servers', { id: s.id, name: s.name });
-  document.getElementById('srv-name-hdr').textContent = s.name;
-  renderRail();
-}
-
-async function deleteActiveServer() {
-  const s = servers.find(x => x.id === activeServerId);
-  if (!s) return;
-  const chs = await dbByIdx('channels', 'serverId', s.id);
-  const total = (await Promise.all(chs.map(c => dbByIdx('media','channelId',c.id)))).flat().length;
-  const ok = await showConfirmDlg(`Delete "${s.name}"?`, `This will permanently delete ${chs.length} channel(s) and ${total} file(s).`, 'Delete', true);
-  if (!ok) return;
-  for (const c of chs) { const ms = await dbByIdx('media','channelId',c.id); for (const m of ms) await dbDel('media',m.id); await dbDel('channels',c.id); }
-  await dbDel('servers', s.id);
-  servers = servers.filter(x => x.id !== s.id);
-  activeServerId = null; activeChannelId = null; revokeAll();
-  document.getElementById('panel-empty').style.display = '';
-  document.getElementById('panel-content').style.display = 'none';
-  document.getElementById('main-no-srv').classList.remove('hidden');
-  document.getElementById('main-no-ch').classList.add('hidden');
-  document.getElementById('ch-view').style.display = 'none';
-  renderRail();
-}
-
-async function selectServer(id) {
-  activeServerId = id; activeChannelId = null; revokeAll(); activeMedia = [];
-  document.getElementById('ch-view').style.display = 'none';
-  document.getElementById('main-no-srv').classList.add('hidden');
-  document.getElementById('main-no-ch').classList.remove('hidden');
-  const s = servers.find(x => x.id === id);
-  document.getElementById('srv-name-hdr').textContent = s.name;
-  document.getElementById('panel-empty').style.display = 'none';
-  document.getElementById('panel-content').style.display = 'flex';
-  renderRail();
-  await renderChannels();
-}
-
-// ══════════════════════════════════════════
-// Channel render
-// ══════════════════════════════════════════
-async function renderChannels() {
-  const ul = document.getElementById('channels-ul');
-  ul.innerHTML = '';
-  if (!activeServerId) return;
-  const chs = await dbByIdx('channels', 'serverId', activeServerId);
-  const q = chSearch.toLowerCase();
-  const visible = chs.filter(c => c.name.toLowerCase().includes(q));
-  for (const ch of visible) {
-    const media = await dbByIdx('media', 'channelId', ch.id);
-    const div = document.createElement('div');
-    div.className = 'ch-item' + (ch.id === activeChannelId ? ' active' : '');
-    div.innerHTML = `
-      <span class="ch-hash">#</span>
-      <span class="ch-item-name">${esc(ch.name)}</span>
-      ${media.length ? `<span class="ch-item-count">${media.length}</span>` : ''}
-      <span class="ch-item-actions">
-        <button class="icon-btn" title="Rename" onclick="event.stopPropagation();renameCh('${ch.id}')">
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-        </button>
-        <button class="icon-btn danger" title="Delete" onclick="event.stopPropagation();deleteCh('${ch.id}')">
-          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6M9 6V4h6v2"/></svg>
-        </button>
-      </span>`;
-    div.addEventListener('click', () => selectChannel(ch.id));
-    div.addEventListener('contextmenu', e => { e.preventDefault(); showCtxChannel(e, ch.id); });
-    ul.appendChild(div);
-  }
-}
-
-function filterChannels(q) { chSearch = q; renderChannels(); }
-
-// ══════════════════════════════════════════
-// Channel CRUD
-// ══════════════════════════════════════════
-async function openAddChannel() {
-  if (!activeServerId) return;
-  const name = await showInputDlg('Add channel', 'Name this channel — it stores photos & videos.', 'My Photos', 'Create');
-  if (!name) return;
-  const ch = { id: 'ch_' + Date.now(), serverId: activeServerId, name };
-  await dbPut('channels', ch);
-  await renderChannels();
-  selectChannel(ch.id);
-}
-
-async function renameCh(id) {
-  const chs = await dbByIdx('channels', 'serverId', activeServerId);
-  const ch = chs.find(c => c.id === id);
-  const name = await showInputDlg('Rename channel', '', ch.name, 'Save');
-  if (!name) return;
-  ch.name = name;
-  await dbPut('channels', ch);
-  if (activeChannelId === id) document.getElementById('mhdr-name').textContent = ch.name;
-  renderChannels();
-}
-
-async function deleteCh(id) {
-  const chs = await dbByIdx('channels', 'serverId', activeServerId);
-  const ch = chs.find(c => c.id === id);
-  const ms = await dbByIdx('media', 'channelId', id);
-  const ok = await showConfirmDlg(`Delete #${ch.name}?`, `This will permanently delete ${ms.length} file(s).`, 'Delete', true);
-  if (!ok) return;
-  for (const m of ms) await dbDel('media', m.id);
-  await dbDel('channels', id);
-  if (activeChannelId === id) {
-    activeChannelId = null; revokeAll(); activeMedia = [];
-    document.getElementById('ch-view').style.display = 'none';
-    document.getElementById('main-no-ch').classList.remove('hidden');
-  }
-  renderChannels();
-}
-
-async function selectChannel(id) {
-  revokeAll(); activeChannelId = id; pinOnly = false; fileSearch = '';
-  document.getElementById('pin-filter-btn').classList.remove('active');
-  document.getElementById('file-search').value = '';
-  document.getElementById('main-no-ch').classList.add('hidden');
-  document.getElementById('main-no-srv').classList.add('hidden');
-  document.getElementById('ch-view').style.display = 'flex';
-  const chs = await dbByIdx('channels', 'serverId', activeServerId);
-  const ch = chs.find(c => c.id === id);
-  document.getElementById('mhdr-name').textContent = ch ? ch.name : '';
-  renderChannels();
-  activeMedia = await dbByIdx('media', 'channelId', id);
-  renderMedia();
-}
-
-// ══════════════════════════════════════════
-// Media render
-// ══════════════════════════════════════════
-function getFilteredSorted() {
-  let items = pinOnly ? activeMedia.filter(m => m.pinned) : [...activeMedia];
-  if (fileSearch) { const q = fileSearch.toLowerCase(); items = items.filter(m => m.name.toLowerCase().includes(q)); }
-  items.sort((a, b) => {
-    if (sortMode === 'date-desc') return b.date - a.date;
-    if (sortMode === 'date-asc') return a.date - b.date;
-    if (sortMode === 'name-asc') return a.name.localeCompare(b.name);
-    if (sortMode === 'name-desc') return b.name.localeCompare(a.name);
-    return 0;
-  });
-  return items;
-}
-
-function setSortMode(v) { sortMode = v; renderMedia(); }
-function filterFiles(v) { fileSearch = v; renderMedia(); }
-function togglePinFilter() {
-  pinOnly = !pinOnly;
-  document.getElementById('pin-filter-btn').classList.toggle('active', pinOnly);
-  renderMedia();
-}
-
-function renderMedia() {
-  const grid = document.getElementById('media-grid');
-  const empty = document.getElementById('ch-empty');
-  const items = getFilteredSorted();
-  const total = activeMedia.length;
-  document.getElementById('mhdr-count').textContent = total + ' file' + (total !== 1 ? 's' : '');
-  if (!items.length) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
-  empty.classList.add('hidden');
-  grid.innerHTML = '';
-  items.forEach(item => {
-    const card = document.createElement('div');
-    card.className = 'media-card';
-    const url = getBlobUrl(item);
-    const isVid = item.type === 'video';
-    const dateStr = new Date(item.date).toLocaleDateString();
-    card.innerHTML = `
-      ${isVid
-        ? `<video class="vid-thumb" src="${url}#t=0.5" muted preload="metadata" crossorigin="anonymous"></video>
-           <div class="vid-play-icon"><div class="vid-play-circle"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><polygon points="5 3 19 12 5 21 5 3"/></svg></div></div>`
-        : `<img src="${url}" alt="${esc(item.name)}" loading="lazy">`}
-      ${item.pinned ? '<div class="pin-badge">PINNED</div>' : ''}
-      <div class="size-tag">${fmt(item.size)}</div>
-      ${isVid ? '<div class="type-badge"><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21"/></svg>VIDEO</div>' : ''}
-      <div class="card-overlay">
-        <div class="card-overlay-top">
-          <button class="card-ov-btn pin-ov" onclick="event.stopPropagation();togglePin('${item.id}')" title="${item.pinned?'Unpin':'Pin'}">${item.pinned?'★':'☆'}</button>
-          <button class="card-ov-btn" onclick="event.stopPropagation();deleteMediaItem('${item.id}')" title="Delete">
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2"/></svg>
-          </button>
+    {/* Note editor */}
+    <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden'}}>
+      {active?(
+        <>
+        <div style={{padding:'12px 20px',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',gap:12}}>
+          <div style={{flex:1}}>
+            <div style={{fontWeight:700,fontSize:16}}>{active.title}</div>
+            <div style={{fontSize:12,color:'var(--t3)'}}>Modified {active.modified}</div>
+          </div>
+          <div style={{display:'flex',gap:6}}>
+            {editing?(
+              <>
+              <button className="btn btn-ghost btn-sm" onClick={()=>setEditing(false)}>Cancel</button>
+              <button className="btn btn-primary btn-sm" onClick={saveEdit}>Save</button>
+              </>
+            ):(
+              <>
+              <button className="btn btn-ghost btn-sm" onClick={()=>startEdit(active)}><Icon n="edit" size={12}/>Edit</button>
+              <button className="icon-btn" style={{width:32,height:32}} onClick={()=>{setNotes(p=>p.map(n=>n.id===active.id?{...n,starred:!n.starred}:n));setActive(a=>({...a,starred:!a.starred}))}}><Icon n={active.starred?'starfill':'star'} size={14} color={active.starred?'#fbbf24':undefined}/></button>
+              <button className="icon-btn" style={{width:32,height:32}} onClick={()=>showToast('Share options opened','info')}><Icon n="share" size={14}/></button>
+              </>
+            )}
+          </div>
         </div>
-        <div class="card-overlay-bottom">
-          <div class="card-filename">${esc(item.name)}</div>
-          <div class="card-meta"><span>${fmt(item.size)}</span><span>${dateStr}</span></div>
+        <div style={{flex:1,overflow:'auto',padding:24}}>
+          {editing?(
+            <textarea value={editContent} onChange={e=>setEditContent(e.target.value)} style={{width:'100%',height:'100%',background:'transparent',border:'none',outline:'none',color:'var(--t1)',fontSize:15,lineHeight:1.7,resize:'none',fontFamily:'inherit'}}/>
+          ):(
+            <pre style={{fontFamily:'inherit',fontSize:15,lineHeight:1.7,whiteSpace:'pre-wrap',color:'var(--t1)'}}>{active.content||<span style={{color:'var(--t3)',fontStyle:'italic'}}>Empty note — click Edit to start writing</span>}</pre>
+          )}
         </div>
-      </div>`;
-    card.addEventListener('click', () => openMedia(item));
-    card.addEventListener('contextmenu', e => { e.preventDefault(); showCtxMedia(e, item.id); });
-    grid.appendChild(card);
-  });
+        </>
+      ):(
+        <div className="empty-state">
+          <div className="empty-icon">📝</div>
+          <h3>Select a note</h3>
+          <p>Choose a note from the list or create a new one</p>
+        </div>
+      )}
+    </div>
+
+    {newNote&&(
+      <div className="modal-backdrop" onClick={()=>setNewNote(false)}>
+        <div className="modal" style={{maxWidth:360}} onClick={e=>e.stopPropagation()}>
+          <div className="modal-header">
+            <div className="modal-title">New note</div>
+            <button className="icon-btn" onClick={()=>setNewNote(false)}><Icon n="close"/></button>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Note title</label>
+            <input className="form-input" placeholder="My note title" value={newTitle} onChange={e=>setNewTitle(e.target.value)} autoFocus onKeyDown={e=>e.key==='Enter'&&createNote()}/>
+          </div>
+          <div className="flex gap-2" style={{justifyContent:'flex-end'}}>
+            <button className="btn btn-ghost" onClick={()=>setNewNote(false)}>Cancel</button>
+            <button className="btn btn-primary" onClick={createNote}>Create</button>
+          </div>
+        </div>
+      </div>
+    )}
+  </div>
+);
 }
 
-// ══════════════════════════════════════════
-// Open media
-// ══════════════════════════════════════════
-function openMedia(item) {
-  if (item.type === 'video') {
-    const backdrop = document.getElementById('vid-backdrop');
-    const vid = document.getElementById('vid-player');
+// ══════════════════════════════════════
+// PASSWORDS
+// ══════════════════════════════════════
+function Passwords(){
+const [pwds,setPwds]=useState(DEMO_PASSWORDS);
+const [reveal,setReveal]=useState({});
+const [addOpen,setAddOpen]=useState(false);
+const [search,setSearch]=useState('');
+const filtered=pwds.filter(p=>p.name.toLowerCase().includes(search.toLowerCase()));
+const strengthColor={strong:'var(--green)',medium:'var(--yellow)',weak:'var(--red)'};
+return(
+  <div className="content">
+    <div className="page-header">
+      <div>
+        <div className="page-title">Password Vault</div>
+        <div className="page-sub">{pwds.length} passwords stored · End-to-end encrypted</div>
+      </div>
+      <div className="page-actions">
+        <button className="btn btn-primary btn-sm" onClick={()=>setAddOpen(true)}>+ Add password</button>
+      </div>
+    </div>
 
-    // Clear first so the browser doesn't hold a stale src
-    vid.pause();
-    vid.removeAttribute('src');
-    vid.load();
+    {/* Security summary */}
+    <div className="grid grid-3 mb-4">
+      {[
+        {label:'Strong',count:pwds.filter(p=>p.strength==='strong').length,color:'var(--green)',icon:'🛡'},
+        {label:'Needs attention',count:pwds.filter(p=>p.strength==='medium').length,color:'var(--yellow)',icon:'⚠️'},
+        {label:'Weak / Reused',count:pwds.filter(p=>p.strength==='weak').length,color:'var(--red)',icon:'❌'},
+      ].map(s=>(
+        <div key={s.label} className="card flex items-center gap-3">
+          <span style={{fontSize:28}}>{s.icon}</span>
+          <div>
+            <div style={{fontSize:22,fontWeight:800,color:s.color}}>{s.count}</div>
+            <div style={{fontSize:12,color:'var(--t3)'}}>{s.label}</div>
+          </div>
+        </div>
+      ))}
+    </div>
 
-    document.getElementById('vid-filename').textContent = item.name;
-    document.getElementById('vid-size').textContent = fmt(item.size);
+    <div style={{position:'relative',marginBottom:16}}>
+      <span style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',color:'var(--t3)'}}>🔍</span>
+      <input className="form-input" style={{paddingLeft:36}} placeholder="Search passwords…" value={search} onChange={e=>setSearch(e.target.value)}/>
+    </div>
 
-    // Show the modal first — browser requires the element to be visible
-    // (not display:none) before it will play audio+video reliably
-    backdrop.classList.remove('hidden');
+    <div className="card" style={{padding:0,overflow:'hidden'}}>
+      {filtered.map((p,i)=>(
+        <div key={p.id} style={{padding:'14px 16px',borderBottom:i<filtered.length-1?'1px solid var(--border)':'none',display:'flex',alignItems:'center',gap:12}}>
+          <div style={{width:40,height:40,borderRadius:'var(--r)',background:'var(--bg4)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:20,flexShrink:0}}>{p.icon}</div>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontWeight:600,fontSize:14}}>{p.name}</div>
+            <div style={{fontSize:12,color:'var(--t3)'}}>{p.username} · {p.url}</div>
+          </div>
+          <div style={{display:'flex',alignItems:'center',gap:4}}>
+            <span style={{width:8,height:8,borderRadius:'50%',background:strengthColor[p.strength],display:'inline-block'}}/>
+            <span style={{fontSize:11,color:strengthColor[p.strength],fontWeight:600,textTransform:'capitalize'}}>{p.strength}</span>
+          </div>
+          <div style={{fontFamily:'monospace',fontSize:13,letterSpacing:2,color:'var(--t2)',minWidth:80}}>
+            {reveal[p.id]?'p@ssw0rd':'••••••••'}
+          </div>
+          <div style={{display:'flex',gap:4}}>
+            <button className="icon-btn" style={{width:30,height:30}} onClick={()=>setReveal(r=>({...r,[p.id]:!r[p.id]}))}><Icon n={reveal[p.id]?'eyeoff':'eye'} size={13}/></button>
+            <button className="icon-btn" style={{width:30,height:30}} onClick={()=>{navigator.clipboard?.writeText('p@ssw0rd');showToast('Password copied','success')}}><Icon n="copy" size={13}/></button>
+            <button className="icon-btn" style={{width:30,height:30}} onClick={()=>showToast('Edit mode','info')}><Icon n="edit" size={13}/></button>
+          </div>
+        </div>
+      ))}
+    </div>
 
-    // Set src after the element is visible, then play
-    const url = getBlobUrl(item);
-    vid.src = url;
-    vid.load();
-    vid.play().catch(() => {
-      // Autoplay blocked — user can press play manually, which is fine
-    });
-  } else {
-    const img = document.getElementById('img-el');
-    img.src = getBlobUrl(item);
-    img.classList.remove('zoomed');
-    img.style.transform = '';
-    document.getElementById('img-caption').textContent = item.name + ' · ' + fmt(item.size) + ' · ' + new Date(item.date).toLocaleDateString();
-    document.getElementById('img-backdrop').classList.remove('hidden');
-  }
+    {addOpen&&(
+      <div className="modal-backdrop" onClick={()=>setAddOpen(false)}>
+        <div className="modal" onClick={e=>e.stopPropagation()}>
+          <div className="modal-header">
+            <div className="modal-title">Add password</div>
+            <button className="icon-btn" onClick={()=>setAddOpen(false)}><Icon n="close"/></button>
+          </div>
+          <div className="form-group"><label className="form-label">Service name</label><input className="form-input" placeholder="GitHub"/></div>
+          <div className="form-group"><label className="form-label">Username / Email</label><input className="form-input" placeholder="you@example.com"/></div>
+          <div className="form-group"><label className="form-label">URL</label><input className="form-input" placeholder="github.com"/></div>
+          <div className="form-group">
+            <label className="form-label">Password</label>
+            <div style={{display:'flex',gap:8}}>
+              <input className="form-input" type="password" placeholder="Enter or generate" style={{flex:1}}/>
+              <button className="btn btn-ghost btn-sm" onClick={()=>showToast('Strong password generated','success')}>Generate</button>
+            </div>
+          </div>
+          <div className="form-group"><label className="form-label">Notes (optional)</label><textarea className="form-input form-textarea" placeholder="Any notes…"/></div>
+          <div className="flex gap-2" style={{justifyContent:'flex-end'}}>
+            <button className="btn btn-ghost" onClick={()=>setAddOpen(false)}>Cancel</button>
+            <button className="btn btn-primary" onClick={()=>{setAddOpen(false);showToast('Password saved securely','success')}}>Save password</button>
+          </div>
+        </div>
+      </div>
+    )}
+  </div>
+);
 }
 
-function toggleZoom() {
-  const img = document.getElementById('img-el');
-  if (img.classList.contains('zoomed')) {
-    img.classList.remove('zoomed');
-    img.style.transform = '';
-  } else {
-    img.classList.add('zoomed');
-    img.style.transform = 'scale(2)';
-  }
+// ══════════════════════════════════════
+// BOOKMARKS
+// ══════════════════════════════════════
+function Bookmarks(){
+const [bms,setBms]=useState(DEMO_BOOKMARKS);
+const [addOpen,setAddOpen]=useState(false);
+const folders=[...new Set(bms.map(b=>b.folder))];
+return(
+  <div className="content">
+    <div className="page-header">
+      <div><div className="page-title">Bookmarks</div><div className="page-sub">{bms.length} saved links</div></div>
+      <button className="btn btn-primary btn-sm" onClick={()=>setAddOpen(true)}>+ Add bookmark</button>
+    </div>
+    {folders.map(folder=>(
+      <div key={folder} style={{marginBottom:24}}>
+        <div style={{fontSize:12,fontWeight:700,color:'var(--t3)',marginBottom:10,textTransform:'uppercase',letterSpacing:'.6px'}}>{folder}</div>
+        <div className="grid grid-2">
+          {bms.filter(b=>b.folder===folder).map(b=>(
+            <div key={b.id} className="card" style={{display:'flex',gap:12,alignItems:'center',cursor:'pointer'}} onClick={()=>showToast(`Opening ${b.url}…`,'info')}>
+              <div style={{width:36,height:36,borderRadius:'var(--r)',background:'var(--bg4)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:20,flexShrink:0}}>{b.favicon}</div>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontWeight:600,fontSize:13}}>{b.title}</div>
+                <div style={{fontSize:12,color:'var(--accent)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{b.url}</div>
+                <div style={{fontSize:11,color:'var(--t3)',marginTop:2}}>{b.modified}</div>
+              </div>
+              <button className="icon-btn" style={{width:28,height:28,flexShrink:0}} onClick={e=>{e.stopPropagation();setBms(p=>p.filter(x=>x.id!==b.id));showToast('Bookmark removed','success')}}><Icon n="delete" size={12}/></button>
+            </div>
+          ))}
+        </div>
+      </div>
+    ))}
+
+    {addOpen&&(
+      <div className="modal-backdrop" onClick={()=>setAddOpen(false)}>
+        <div className="modal" style={{maxWidth:400}} onClick={e=>e.stopPropagation()}>
+          <div className="modal-header">
+            <div className="modal-title">Add bookmark</div>
+            <button className="icon-btn" onClick={()=>setAddOpen(false)}><Icon n="close"/></button>
+          </div>
+          <div className="form-group"><label className="form-label">Title</label><input className="form-input" placeholder="React Documentation"/></div>
+          <div className="form-group"><label className="form-label">URL</label><input className="form-input" placeholder="https://react.dev"/></div>
+          <div className="form-group"><label className="form-label">Folder</label><select className="form-input"><option>Dev</option><option>News</option><option>Personal</option></select></div>
+          <div className="flex gap-2" style={{justifyContent:'flex-end'}}>
+            <button className="btn btn-ghost" onClick={()=>setAddOpen(false)}>Cancel</button>
+            <button className="btn btn-primary" onClick={()=>{setAddOpen(false);showToast('Bookmark saved','success')}}>Save</button>
+          </div>
+        </div>
+      </div>
+    )}
+  </div>
+);
 }
 
-function closeImgLb(e) { if (e.target === document.getElementById('img-backdrop')) closeImgForce(); }
-function closeImgForce() { document.getElementById('img-backdrop').classList.add('hidden'); document.getElementById('img-el').src = ''; }
-function closeVidLb(e) { if (e.target === document.getElementById('vid-backdrop')) closeVidForce(); }
-function closeVidForce() {
-  document.getElementById('vid-backdrop').classList.add('hidden');
-  const v = document.getElementById('vid-player');
-  v.pause();
-  v.removeAttribute('src');
-  v.load();
+// ══════════════════════════════════════
+// IMAGES
+// ══════════════════════════════════════
+function Images(){
+const imgs=[
+  {id:'i1',name:'Sunset.jpg',size:'4.2 MB',date:'Today',color:'#f97316'},
+  {id:'i2',name:'Mountains.png',size:'6.1 MB',date:'Yesterday',color:'#6366f1'},
+  {id:'i3',name:'City Night.jpg',size:'3.8 MB',date:'2d ago',color:'#0ea5e9'},
+  {id:'i4',name:'Portrait.jpg',size:'2.1 MB',date:'5d ago',color:'#ec4899'},
+  {id:'i5',name:'Abstract.png',size:'1.4 MB',date:'1w ago',color:'#8b5cf6'},
+  {id:'i6',name:'Food.jpg',size:'2.9 MB',date:'2w ago',color:'#f59e0b'},
+];
+const [selected,setSelected]=useState(null);
+return(
+  <div className="content">
+    <div className="page-header">
+      <div><div className="page-title">Images</div><div className="page-sub">{imgs.length} images</div></div>
+      <div className="page-actions">
+        <button className="btn btn-primary btn-sm" onClick={()=>showToast('Upload images','info')}><Icon n="upload" size={13}/>Upload</button>
+      </div>
+    </div>
+    <div className="grid" style={{gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:12}}>
+      {imgs.map(img=>(
+        <div key={img.id} onClick={()=>setSelected(img)} style={{borderRadius:'var(--r2)',overflow:'hidden',cursor:'pointer',position:'relative',aspectRatio:'4/3',background:img.color+'33',border:'1px solid var(--border)',transition:'transform .15s,box-shadow .15s'}}
+          onMouseOver={e=>{e.currentTarget.style.transform='scale(1.02)';e.currentTarget.style.boxShadow='var(--shadow)'}}
+          onMouseOut={e=>{e.currentTarget.style.transform='';e.currentTarget.style.boxShadow=''}}>
+          <div style={{width:'100%',height:'100%',background:`linear-gradient(135deg,${img.color}44,${img.color}22)`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:48}}>🖼</div>
+          <div style={{position:'absolute',bottom:0,left:0,right:0,background:'linear-gradient(transparent,rgba(0,0,0,.7))',padding:'20px 12px 10px'}}>
+            <div style={{fontSize:12,fontWeight:600,color:'#fff'}}>{img.name}</div>
+            <div style={{fontSize:11,color:'rgba(255,255,255,.6)'}}>{img.size}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+    {selected&&(
+      <div className="modal-backdrop" onClick={()=>setSelected(null)}>
+        <div style={{background:'var(--surface)',borderRadius:'var(--r3)',overflow:'hidden',maxWidth:600,width:'100%',boxShadow:'var(--shadow2)'}} onClick={e=>e.stopPropagation()}>
+          <div style={{aspectRatio:'16/9',background:selected.color+'33',display:'flex',alignItems:'center',justifyContent:'center',fontSize:80}}>🖼</div>
+          <div style={{padding:'16px 20px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
+            <div>
+              <div style={{fontWeight:700}}>{selected.name}</div>
+              <div style={{fontSize:12,color:'var(--t3)'}}>{selected.size} · {selected.date}</div>
+            </div>
+            <div style={{display:'flex',gap:6}}>
+              <button className="btn btn-ghost btn-sm" onClick={()=>showToast('Downloaded','success')}><Icon n="download" size={12}/>Download</button>
+              <button className="btn btn-ghost btn-sm" onClick={()=>showToast('Sharing…','info')}><Icon n="share" size={12}/>Share</button>
+              <button className="icon-btn" style={{width:32,height:32}} onClick={()=>setSelected(null)}><Icon n="close" size={13}/></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    )}
+  </div>
+);
 }
 
-// ══════════════════════════════════════════
-// Media CRUD
-// ══════════════════════════════════════════
-async function togglePin(id) {
-  const item = activeMedia.find(m => m.id === id);
-  if (!item) return;
-  item.pinned = !item.pinned;
-  await dbPut('media', item);
-  renderMedia();
+// ══════════════════════════════════════
+// SHARING
+// ══════════════════════════════════════
+function Sharing(){
+const [members,setMembers]=useState(DEMO_MEMBERS);
+const [inviteOpen,setInviteOpen]=useState(false);
+const roleColors={Owner:'badge-purple',Admin:'badge-blue',Editor:'badge-green',Member:'badge-yellow',Viewer:'',Guest:'badge-red'};
+const statusColor={online:'#22d3a5',away:'#fbbf24',offline:'var(--t3)'};
+return(
+  <div className="content">
+    <div className="page-header">
+      <div><div className="page-title">Sharing & Members</div><div className="page-sub">{members.length} members · Shared vault</div></div>
+      <button className="btn btn-primary btn-sm" onClick={()=>setInviteOpen(true)}>+ Invite member</button>
+    </div>
+
+    {/* Role legend */}
+    <div className="card mb-4">
+      <div style={{fontWeight:700,marginBottom:12}}>Role permissions</div>
+      <div className="grid" style={{gridTemplateColumns:'repeat(6,1fr)',gap:8}}>
+        {[
+          {role:'Owner',icon:'👑',perms:'Full control'},
+          {role:'Admin',icon:'🛡',perms:'Manage members'},
+          {role:'Editor',icon:'✏️',perms:'Edit content'},
+          {role:'Member',icon:'👤',perms:'View & upload'},
+          {role:'Viewer',icon:'👀',perms:'View only'},
+          {role:'Guest',icon:'📨',perms:'Temp access'},
+        ].map(r=>(
+          <div key={r.role} style={{background:'var(--bg3)',borderRadius:'var(--r)',padding:'10px 8px',textAlign:'center'}}>
+            <div style={{fontSize:22,marginBottom:4}}>{r.icon}</div>
+            <div style={{fontSize:12,fontWeight:700}}>{r.role}</div>
+            <div style={{fontSize:11,color:'var(--t3)',marginTop:2}}>{r.perms}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* Members list */}
+    <div className="card" style={{padding:0,overflow:'hidden'}}>
+      <div style={{padding:'12px 16px',borderBottom:'1px solid var(--border)',fontWeight:700}}>Members</div>
+      {members.map((m,i)=>(
+        <div key={m.id} style={{padding:'12px 16px',borderBottom:i<members.length-1?'1px solid var(--border)':'none',display:'flex',alignItems:'center',gap:12}}>
+          <div style={{position:'relative'}}>
+            <Av user={m} size={38}/>
+            <span style={{position:'absolute',bottom:0,right:0,width:10,height:10,borderRadius:'50%',background:statusColor[m.status],border:'2px solid var(--surface)'}}/>
+          </div>
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontWeight:600,fontSize:14}}>{m.name}</div>
+            <div style={{fontSize:12,color:'var(--t3)'}}>{m.email}</div>
+          </div>
+          <span className={`badge ${roleColors[m.role]||''}`}>{m.role}</span>
+          {m.role!=='Owner'&&(
+            <div style={{display:'flex',gap:4}}>
+              <button className="btn btn-ghost btn-sm" onClick={()=>showToast(`Changing ${m.name}'s role`,'info')}>Change role</button>
+              <button className="btn btn-ghost btn-sm" style={{color:'var(--red)'}} onClick={()=>{setMembers(p=>p.filter(x=>x.id!==m.id));showToast(`${m.name} removed`,'success')}}>Remove</button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+
+    {/* Invite link */}
+    <div className="card mt-4">
+      <div style={{fontWeight:700,marginBottom:8}}>Invitation link</div>
+      <div style={{fontSize:13,color:'var(--t3)',marginBottom:12}}>Share this link to invite people as Guests. Link expires in 7 days.</div>
+      <div style={{display:'flex',gap:8}}>
+        <input className="form-input" readOnly value="https://vault.app/invite/abc123xyz" style={{flex:1,fontFamily:'monospace',fontSize:13}}/>
+        <button className="btn btn-ghost" onClick={()=>{navigator.clipboard?.writeText('https://vault.app/invite/abc123xyz');showToast('Link copied','success')}}><Icon n="copy" size={13}/>Copy</button>
+        <button className="btn btn-ghost" onClick={()=>showToast('New link generated','success')}>Regenerate</button>
+      </div>
+    </div>
+
+    {inviteOpen&&(
+      <div className="modal-backdrop" onClick={()=>setInviteOpen(false)}>
+        <div className="modal" onClick={e=>e.stopPropagation()}>
+          <div className="modal-header">
+            <div className="modal-title">Invite member</div>
+            <button className="icon-btn" onClick={()=>setInviteOpen(false)}><Icon n="close"/></button>
+          </div>
+          <div className="form-group"><label className="form-label">Email or username</label><input className="form-input" placeholder="friend@example.com or @username"/></div>
+          <div className="form-group">
+            <label className="form-label">Role</label>
+            <select className="form-input">
+              <option>Viewer — can view files</option>
+              <option>Member — can view and upload</option>
+              <option>Editor — can edit content</option>
+              <option>Admin — can manage members</option>
+            </select>
+          </div>
+          <div className="form-group"><label className="form-label">Personal message (optional)</label><textarea className="form-input form-textarea" placeholder="Hey, I'd like to share my vault with you…" style={{minHeight:80}}/></div>
+          <div className="flex gap-2" style={{justifyContent:'flex-end'}}>
+            <button className="btn btn-ghost" onClick={()=>setInviteOpen(false)}>Cancel</button>
+            <button className="btn btn-primary" onClick={()=>{setInviteOpen(false);showToast('Invitation sent','success')}}>Send invitation</button>
+          </div>
+        </div>
+      </div>
+    )}
+  </div>
+);
 }
 
-async function deleteMediaItem(id) {
-  const ok = await showConfirmDlg('Delete file?', 'This cannot be undone.', 'Delete', true);
-  if (!ok) return;
-  await dbDel('media', id);
-  if (blobCache[id]) { URL.revokeObjectURL(blobCache[id]); delete blobCache[id]; }
-  activeMedia = activeMedia.filter(m => m.id !== id);
-  renderChannels();
-  renderMedia();
+// ══════════════════════════════════════
+// TRASH
+// ══════════════════════════════════════
+function Trash(){
+const [items,setItems]=useState([
+  {id:'t1',name:'Old Resume.pdf',size:'1.2 MB',deleted:'2d ago',type:'pdf',icon:'📕'},
+  {id:'t2',name:'Draft Notes.md',size:'45 KB',deleted:'5d ago',type:'doc',icon:'📝'},
+  {id:'t3',name:'Backup.zip',size:'89 MB',deleted:'1w ago',type:'zip',icon:'📦'},
+]);
+return(
+  <div className="content">
+    <div className="page-header">
+      <div><div className="page-title">Trash</div><div className="page-sub">{items.length} items · Auto-deleted after 30 days</div></div>
+      <button className="btn btn-danger btn-sm" onClick={()=>{setItems([]);showToast('Trash emptied permanently','success')}}>Empty trash</button>
+    </div>
+    {items.length===0?(
+      <div className="empty-state">
+        <div className="empty-icon">🗑️</div>
+        <h3>Trash is empty</h3>
+        <p>Deleted files will appear here for 30 days before permanent deletion</p>
+      </div>
+    ):(
+      <div className="card" style={{padding:0,overflow:'hidden'}}>
+        {items.map((item,i)=>(
+          <div key={item.id} style={{padding:'12px 16px',borderBottom:i<items.length-1?'1px solid var(--border)':'none',display:'flex',alignItems:'center',gap:12}}>
+            <span style={{fontSize:24}}>{item.icon}</span>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{fontWeight:500,fontSize:13}}>{item.name}</div>
+              <div style={{fontSize:12,color:'var(--t3)'}}>{item.size} · Deleted {item.deleted}</div>
+            </div>
+            <button className="btn btn-ghost btn-sm" onClick={()=>{setItems(p=>p.filter(x=>x.id!==item.id));showToast(`${item.name} restored`,'success')}}>Restore</button>
+            <button className="btn btn-danger btn-sm" onClick={()=>{setItems(p=>p.filter(x=>x.id!==item.id));showToast('Permanently deleted','success')}}>Delete forever</button>
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+);
 }
 
-// ══════════════════════════════════════════
-// Upload
-// ══════════════════════════════════════════
-function triggerUpload() { if (activeChannelId) document.getElementById('file-input').click(); }
-function handleFileInput(files) { if (!activeChannelId || !files.length) return; processFiles([...files]); document.getElementById('file-input').value = ''; }
+// ══════════════════════════════════════
+// SETTINGS
+// ══════════════════════════════════════
+function Settings(){
+const {dark,setDark}=useApp();
+const [tab,setTab]=useState('profile');
+const [form,setForm]=useState({name:DEMO_USER.name,email:DEMO_USER.email,username:DEMO_USER.username,bio:DEMO_USER.bio});
+const tabs=[{key:'profile',label:'Profile'},{key:'security',label:'Security'},{key:'notifications',label:'Notifications'},{key:'storage',label:'Storage'},{key:'appearance',label:'Appearance'},{key:'danger',label:'Danger zone'}];
+return(
+  <div className="content" style={{maxWidth:720,margin:'0 auto'}}>
+    <div className="page-header"><div className="page-title">Settings</div></div>
+    <div className="tabs" style={{display:'flex',gap:4,background:'var(--bg3)',borderRadius:'var(--r)',padding:4,marginBottom:24,flexWrap:'wrap'}}>
+      {tabs.map(t=>(
+        <button key={t.key} className={`tab${tab===t.key?' active':''}`} onClick={()=>setTab(t.key)} style={{flex:'none',padding:'6px 14px'}}>{t.label}</button>
+      ))}
+    </div>
 
-const MAX_SIZE = 1024 * 1024 * 1024; // 1 GB
+    {tab==='profile'&&(
+      <div className="card">
+        <div style={{fontWeight:700,fontSize:16,marginBottom:20}}>Profile information</div>
+        <div style={{display:'flex',gap:16,alignItems:'flex-start',marginBottom:20}}>
+          <div style={{position:'relative'}}>
+            <Av user={DEMO_USER} size={72}/>
+            <button style={{position:'absolute',bottom:0,right:0,width:24,height:24,borderRadius:'50%',background:'var(--accent)',border:'2px solid var(--surface)',color:'#fff',fontSize:12,display:'flex',alignItems:'center',justifyContent:'center'}} onClick={()=>showToast('Upload profile picture','info')}>+</button>
+          </div>
+          <div>
+            <div style={{fontWeight:600,fontSize:16}}>{DEMO_USER.name}</div>
+            <div style={{color:'var(--t3)',fontSize:13}}>{DEMO_USER.email}</div>
+            <button className="btn btn-ghost btn-sm mt-2" onClick={()=>showToast('Upload photo','info')}>Change photo</button>
+          </div>
+        </div>
+        <div className="grid grid-2" style={{gap:14}}>
+          <div className="form-group" style={{marginBottom:0}}><label className="form-label">Full name</label><input className="form-input" value={form.name} onChange={e=>setForm(p=>({...p,name:e.target.value}))}/></div>
+          <div className="form-group" style={{marginBottom:0}}><label className="form-label">Username</label><input className="form-input" value={form.username} onChange={e=>setForm(p=>({...p,username:e.target.value}))}/></div>
+        </div>
+        <div className="form-group mt-3"><label className="form-label">Email address</label><input className="form-input" type="email" value={form.email} onChange={e=>setForm(p=>({...p,email:e.target.value}))}/></div>
+        <div className="form-group"><label className="form-label">Bio</label><textarea className="form-input form-textarea" value={form.bio} onChange={e=>setForm(p=>({...p,bio:e.target.value}))}/></div>
+        <button className="btn btn-primary" onClick={()=>showToast('Profile saved','success')}>Save changes</button>
+      </div>
+    )}
 
-async function processFiles(files) {
-  const valid = files.filter(f => f.type.startsWith('image/') || f.type.startsWith('video/'));
-  if (!valid.length) return;
-  const toast = document.getElementById('upload-toast');
-  const itemsEl = document.getElementById('upload-items');
-  toast.classList.add('visible');
-  itemsEl.innerHTML = '';
+    {tab==='security'&&(
+      <div style={{display:'flex',flexDirection:'column',gap:14}}>
+        <div className="card">
+          <div style={{fontWeight:700,marginBottom:14}}>Change password</div>
+          <div className="form-group"><label className="form-label">Current password</label><input className="form-input" type="password" placeholder="••••••••"/></div>
+          <div className="form-group"><label className="form-label">New password</label><input className="form-input" type="password" placeholder="••••••••"/></div>
+          <div className="form-group"><label className="form-label">Confirm new password</label><input className="form-input" type="password" placeholder="••••••••"/></div>
+          <button className="btn btn-primary" onClick={()=>showToast('Password changed','success')}>Update password</button>
+        </div>
+        <div className="card">
+          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:8}}>
+            <div><div style={{fontWeight:700}}>Two-factor authentication</div><div style={{fontSize:13,color:'var(--t3)',marginTop:2}}>Add an extra layer of security with an authenticator app</div></div>
+            <button className="btn btn-ghost btn-sm" onClick={()=>showToast('2FA setup started','info')}>Enable 2FA</button>
+          </div>
+        </div>
+        <div className="card">
+          <div style={{fontWeight:700,marginBottom:12}}>Active sessions</div>
+          {[
+            {device:'MacBook Pro — Chrome',location:'New York, US',time:'Active now',current:true},
+            {device:'iPhone 15 — Safari',location:'New York, US',time:'2h ago',current:false},
+            {device:'Windows PC — Edge',location:'Chicago, US',time:'3d ago',current:false},
+          ].map((s,i)=>(
+            <div key={i} style={{display:'flex',alignItems:'center',gap:12,padding:'10px 0',borderBottom:i<2?'1px solid var(--border)':'none'}}>
+              <span style={{fontSize:24}}>💻</span>
+              <div style={{flex:1}}>
+                <div style={{fontWeight:500,fontSize:13}}>{s.device}</div>
+                <div style={{fontSize:12,color:'var(--t3)'}}>{s.location} · {s.time}</div>
+              </div>
+              {s.current?<span className="badge badge-green">Current</span>:<button className="btn btn-ghost btn-sm" style={{color:'var(--red)'}} onClick={()=>showToast('Session revoked','success')}>Revoke</button>}
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
 
-  for (const file of valid) {
-    const pid = 'p' + Math.random().toString(36).slice(2);
-    const sid = 's' + Math.random().toString(36).slice(2);
-    const row = document.createElement('div');
-    row.className = 'toast-item';
+    {tab==='notifications'&&(
+      <div className="card">
+        <div style={{fontWeight:700,fontSize:16,marginBottom:20}}>Notification preferences</div>
+        {[
+          {label:'Friend requests',desc:'When someone sends you a friend request',key:'fr'},
+          {label:'Invitations',desc:'When you receive a vault invitation',key:'inv'},
+          {label:'File shared',desc:'When someone shares a file with you',key:'fs'},
+          {label:'Comments & mentions',desc:'When someone mentions you',key:'cm'},
+          {label:'Role changes',desc:'When your role in a vault changes',key:'rc'},
+          {label:'Login alerts',desc:'When a new device signs in to your account',key:'la'},
+          {label:'Storage warnings',desc:'When your storage is almost full',key:'sw'},
+        ].map(n=>(
+          <div key={n.key} style={{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'12px 0',borderBottom:'1px solid var(--border)'}}>
+            <div>
+              <div style={{fontWeight:500,fontSize:13}}>{n.label}</div>
+              <div style={{fontSize:12,color:'var(--t3)'}}>{n.desc}</div>
+            </div>
+            <label style={{position:'relative',width:44,height:24,cursor:'pointer'}}>
+              <input type="checkbox" defaultChecked style={{opacity:0,width:0,height:0,position:'absolute'}}/>
+              <span style={{position:'absolute',inset:0,background:'var(--accent)',borderRadius:99,cursor:'pointer'}}/>
+              <span style={{position:'absolute',left:22,top:2,width:20,height:20,background:'#fff',borderRadius:'50%',transition:'.2s'}}/>
+            </label>
+          </div>
+        ))}
+      </div>
+    )}
 
-    if (file.size > MAX_SIZE) {
-      row.innerHTML = `<div class="ti-name">${esc(file.name)}</div><div class="ti-status ti-error">⚠ This file exceeds the maximum upload size of 1 GB (${fmt(file.size)})</div>`;
-      itemsEl.appendChild(row);
-      continue;
-    }
+    {tab==='storage'&&(
+      <div style={{display:'flex',flexDirection:'column',gap:14}}>
+        <div className="card">
+          <div style={{display:'flex',justifyContent:'space-between',marginBottom:12}}>
+            <div style={{fontWeight:700}}>Storage usage</div>
+            <span className="badge badge-purple">{DEMO_USER.plan} Plan</span>
+          </div>
+          <div className="progress mb-2" style={{height:10}}><div className="progress-fill" style={{width:'28%',background:'linear-gradient(90deg,var(--accent),#a78bfa)'}}/></div>
+          <div style={{fontSize:13,color:'var(--t2)',marginBottom:16}}>{DEMO_USER.storage.used} GB of {DEMO_USER.storage.total} GB used · {(DEMO_USER.storage.total-DEMO_USER.storage.used).toFixed(1)} GB free</div>
+          {[{label:'Files',size:'8.4 GB',pct:60,color:'var(--accent)'},{label:'Images',size:'4.2 GB',pct:30,color:'#a78bfa'},{label:'Videos',size:'1.1 GB',pct:8,color:'var(--green)'},{label:'Other',size:'0.5 GB',pct:4,color:'var(--yellow)'}].map(s=>(
+            <div key={s.label} style={{display:'flex',alignItems:'center',gap:12,marginBottom:10}}>
+              <div style={{width:8,height:8,borderRadius:'50%',background:s.color,flexShrink:0}}/>
+              <span style={{fontSize:13,width:60}}>{s.label}</span>
+              <div className="progress flex-1"><div className="progress-fill" style={{width:`${s.pct}%`,background:s.color}}/></div>
+              <span style={{fontSize:12,color:'var(--t3)',width:50,textAlign:'right'}}>{s.size}</span>
+            </div>
+          ))}
+        </div>
+        <div className="card">
+          <div style={{fontWeight:700,marginBottom:4}}>Upgrade your plan</div>
+          <div style={{fontSize:13,color:'var(--t3)',marginBottom:16}}>Get more storage and premium features</div>
+          <div className="grid grid-3" style={{gap:10}}>
+            {[{name:'Free',storage:'5 GB',price:'$0',current:false},{name:'Pro',storage:'50 GB',price:'$4/mo',current:true},{name:'Business',storage:'500 GB',price:'$12/mo',current:false}].map(p=>(
+              <div key={p.name} style={{border:`1px solid ${p.current?'var(--accent)':'var(--border)'}`,borderRadius:'var(--r2)',padding:'14px 12px',textAlign:'center',background:p.current?'rgba(108,99,255,.08)':'transparent'}}>
+                <div style={{fontWeight:700,fontSize:14}}>{p.name}</div>
+                <div style={{fontSize:20,fontWeight:800,margin:'8px 0',color:'var(--t1)'}}>{p.storage}</div>
+                <div style={{fontSize:13,color:'var(--t3)',marginBottom:10}}>{p.price}</div>
+                <button className={`btn btn-sm w-full ${p.current?'btn-ghost':'btn-primary'}`} style={{justifyContent:'center'}} onClick={()=>showToast(p.current?'Already on this plan':`Upgrading to ${p.name}…`,'info')}>{p.current?'Current plan':'Upgrade'}</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )}
 
-    row.innerHTML = `
-      <div class="ti-name">${esc(file.name)} · ${fmt(file.size)}</div>
-      <div class="ti-row"><div class="pb-wrap"><div class="pb-fill" id="${pid}" style="width:0%"></div></div><div class="ti-pct" id="${sid}">0%</div></div>
-      <div class="ti-status" id="st_${pid}">Uploading…</div>`;
-    itemsEl.appendChild(row);
+    {tab==='appearance'&&(
+      <div className="card">
+        <div style={{fontWeight:700,fontSize:16,marginBottom:20}}>Appearance</div>
+        <div style={{fontWeight:600,marginBottom:10,fontSize:13}}>Theme</div>
+        <div className="grid grid-2" style={{gap:10,marginBottom:20}}>
+          {[{key:'dark',label:'Dark',icon:'🌙'},{key:'light',label:'Light',icon:'☀️'}].map(t=>(
+            <div key={t.key} onClick={()=>setDark(t.key==='dark')} style={{border:`2px solid ${dark===(t.key==='dark')?'var(--accent)':'var(--border)'}`,borderRadius:'var(--r2)',padding:'16px',cursor:'pointer',textAlign:'center',background:dark===(t.key==='dark')?'rgba(108,99,255,.08)':'var(--bg3)',transition:'all .15s'}}>
+              <div style={{fontSize:28,marginBottom:6}}>{t.icon}</div>
+              <div style={{fontWeight:600,fontSize:13}}>{t.label}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{fontWeight:600,marginBottom:10,fontSize:13}}>Language</div>
+        <select className="form-input w-full"><option>English (US)</option><option>Spanish</option><option>French</option><option>German</option></select>
+        <button className="btn btn-primary mt-4" onClick={()=>showToast('Preferences saved','success')}>Save preferences</button>
+      </div>
+    )}
 
-    await new Promise(res => {
-      const reader = new FileReader();
-      reader.onprogress = e => {
-        if (!e.lengthComputable) return;
-        const pct = Math.round(e.loaded / e.total * 90);
-        const pb = document.getElementById(pid); if (pb) pb.style.width = pct + '%';
-        const ps = document.getElementById(sid); if (ps) ps.textContent = pct + '%';
-      };
-      reader.onload = async (e) => {
-        const pb = document.getElementById(pid); if (pb) pb.style.width = '95%';
-        const ps = document.getElementById(sid); if (ps) ps.textContent = '95%';
-        const st = document.getElementById('st_' + pid); if (st) st.textContent = 'Saving…';
-
-        // Convert the ArrayBuffer back to a Blob with the correct MIME type.
-        // This is what IndexedDB will actually store and what createObjectURL needs.
-        const blob = new Blob([e.target.result], { type: file.type });
-
-        const id = 'f_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-        const item = {
-          id, channelId: activeChannelId,
-          name: file.name,
-          type: file.type.startsWith('video/') ? 'video' : 'image',
-          blob: blob,
-          size: file.size,
-          date: Date.now(),
-          pinned: false
-        };
-        try {
-          await dbPut('media', item);
-          activeMedia.unshift(item);
-          if (pb) pb.style.width = '100%';
-          if (ps) ps.textContent = '100%';
-          if (st) { st.textContent = '✓ Done'; st.style.color = 'var(--success)'; }
-          renderChannels(); renderMedia();
-        } catch (err) {
-          if (st) { st.textContent = 'Storage full — free up disk space'; st.classList.add('ti-error'); }
-        }
-        res();
-      };
-      reader.onerror = () => {
-        const st = document.getElementById('st_' + pid);
-        if (st) { st.textContent = 'Read error'; st.classList.add('ti-error'); }
-        res();
-      };
-      reader.readAsArrayBuffer(file);
-    });
-  }
-  setTimeout(() => toast.classList.remove('visible'), 4000);
+    {tab==='danger'&&(
+      <div style={{display:'flex',flexDirection:'column',gap:14}}>
+        <div className="card" style={{border:'1px solid rgba(248,113,113,.3)'}}>
+          <div style={{fontWeight:700,color:'var(--red)',marginBottom:4}}>Delete account</div>
+          <div style={{fontSize:13,color:'var(--t3)',marginBottom:14,lineHeight:1.6}}>Permanently delete your account and all data. This action cannot be undone. All files, notes, passwords, and bookmarks will be permanently removed.</div>
+          <button className="btn btn-danger" onClick={()=>showToast('Account deletion requires email confirmation','info')}>Delete my account</button>
+        </div>
+        <div className="card">
+          <div style={{fontWeight:700,marginBottom:4}}>Export data</div>
+          <div style={{fontSize:13,color:'var(--t3)',marginBottom:14}}>Download a copy of all your vault data as a ZIP file</div>
+          <button className="btn btn-ghost" onClick={()=>showToast('Preparing your data export…','info')}><Icon n="download" size={13}/>Export all data</button>
+        </div>
+      </div>
+    )}
+  </div>
+);
 }
 
-// ══════════════════════════════════════════
-// Drag & drop
-// ══════════════════════════════════════════
-let dc = 0;
-document.addEventListener('dragenter', e => { if (!activeChannelId) return; dc++; document.getElementById('drop-overlay').classList.add('active'); e.preventDefault(); });
-document.addEventListener('dragleave', () => { if (--dc <= 0) { dc = 0; document.getElementById('drop-overlay').classList.remove('active'); } });
-document.addEventListener('dragover', e => e.preventDefault());
-document.addEventListener('drop', e => {
-  e.preventDefault(); dc = 0;
-  document.getElementById('drop-overlay').classList.remove('active');
-  if (activeChannelId) processFiles([...e.dataTransfer.files]);
-});
+// ══════════════════════════════════════
+// ADMIN PANEL
+// ══════════════════════════════════════
+function Admin(){
+const [tab,setTab]=useState('users');
+const users=[
+  {id:'u1',name:'Alex Morgan',email:'alex@example.com',role:'Owner',plan:'Pro',storage:'14.2/50 GB',joined:'Jan 2024',status:'active'},
+  {id:'u2',name:'Jordan Lee',email:'jordan@example.com',role:'Admin',plan:'Free',storage:'2.1/5 GB',joined:'Feb 2024',status:'active'},
+  {id:'u3',name:'Sam Rivera',email:'sam@example.com',role:'Editor',plan:'Pro',storage:'22/50 GB',joined:'Mar 2024',status:'active'},
+  {id:'u4',name:'Casey Kim',email:'casey@example.com',role:'Viewer',plan:'Free',storage:'4.8/5 GB',joined:'Apr 2024',status:'suspended'},
+];
+return(
+  <div className="content">
+    <div className="page-header">
+      <div><div className="page-title">Admin Panel</div><div className="page-sub">System administration and analytics</div></div>
+      <span className="badge badge-purple">👑 Owner</span>
+    </div>
 
-// ══════════════════════════════════════════
-// Context menus
-// ══════════════════════════════════════════
-function showCtx(x, y, items) {
-  const m = document.getElementById('ctx-menu');
-  m.innerHTML = '';
-  items.forEach(item => {
-    if (item === 'sep') { const d = document.createElement('div'); d.className = 'ctx-sep'; m.appendChild(d); return; }
-    const btn = document.createElement('button');
-    btn.className = 'ctx-item' + (item.danger ? ' danger' : '');
-    btn.innerHTML = (item.icon ? `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">${item.icon}</svg>` : '') + item.label;
-    btn.onclick = () => { hideCtx(); item.action(); };
-    m.appendChild(btn);
-  });
-  m.classList.add('visible');
-  const mw = 180, mh = m.offsetHeight || 120;
-  m.style.left = Math.min(x, window.innerWidth - mw - 8) + 'px';
-  m.style.top = Math.min(y, window.innerHeight - mh - 8) + 'px';
-}
-function hideCtx() { document.getElementById('ctx-menu').classList.remove('visible'); }
-document.addEventListener('click', hideCtx);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { hideCtx(); closeImgForce(); closeVidForce(); closeDlg(); } });
+    {/* Stats */}
+    <div className="grid grid-4 mb-4">
+      {[
+        {label:'Total users',value:'1,842',icon:'👥',color:'var(--blue)'},
+        {label:'Storage used',value:'4.2 TB',icon:'💾',color:'var(--accent2)'},
+        {label:'Files stored',value:'284K',icon:'📁',color:'var(--green)'},
+        {label:'Active today',value:'312',icon:'📊',color:'var(--yellow)'},
+      ].map(s=>(
+        <div key={s.label} className="card stat-card">
+          <span style={{fontSize:28}}>{s.icon}</span>
+          <div className="stat-value" style={{color:s.color}}>{s.value}</div>
+          <div className="stat-label">{s.label}</div>
+        </div>
+      ))}
+    </div>
 
-function showCtxServer(e, id) {
-  showCtx(e.clientX, e.clientY, [
-    { label: 'Rename', icon: '<path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>', action: async () => { await selectServer(id); renameActiveServer(); } },
-    'sep',
-    { label: 'Delete', danger: true, icon: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2"/>', action: async () => { await selectServer(id); deleteActiveServer(); } }
-  ]);
-}
-function showCtxChannel(e, id) {
-  showCtx(e.clientX, e.clientY, [
-    { label: 'Rename', icon: '<path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>', action: () => renameCh(id) },
-    'sep',
-    { label: 'Delete', danger: true, icon: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2"/>', action: () => deleteCh(id) }
-  ]);
-}
-function showCtxMedia(e, id) {
-  const item = activeMedia.find(m => m.id === id);
-  if (!item) return;
-  showCtx(e.clientX, e.clientY, [
-    { label: 'Open', icon: '<path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>', action: () => openMedia(item) },
-    { label: item.pinned ? 'Unpin' : 'Pin', icon: '<line x1="12" y1="17" x2="12" y2="22"/><path d="M5 17H19V15L17 13V7L18 6V4H6V6L7 7V13L5 15V17Z"/>', action: () => togglePin(id) },
-    'sep',
-    { label: 'Delete', danger: true, icon: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2"/>', action: () => deleteMediaItem(id) }
-  ]);
+    <div className="tabs" style={{display:'flex',gap:4,background:'var(--bg3)',borderRadius:'var(--r)',padding:4,marginBottom:20}}>
+      {['users','logs','analytics','reports'].map(t=>(
+        <button key={t} className={`tab${tab===t?' active':''}`} onClick={()=>setTab(t)} style={{textTransform:'capitalize'}}>{t}</button>
+      ))}
+    </div>
+
+    {tab==='users'&&(
+      <div className="card" style={{padding:0,overflow:'hidden'}}>
+        <div style={{padding:'12px 16px',borderBottom:'1px solid var(--border)',display:'flex',alignItems:'center',gap:12}}>
+          <span style={{fontWeight:700,flex:1}}>All users</span>
+          <input className="form-input" placeholder="Search users…" style={{width:200,padding:'6px 10px'}}/>
+          <button className="btn btn-primary btn-sm">+ Add user</button>
+        </div>
+        <div style={{overflowX:'auto'}}>
+          <table style={{width:'100%',borderCollapse:'collapse'}}>
+            <thead>
+              <tr style={{background:'var(--bg3)'}}>
+                {['User','Role','Plan','Storage','Joined','Status','Actions'].map(h=>(
+                  <th key={h} style={{padding:'10px 16px',textAlign:'left',fontSize:11,fontWeight:700,color:'var(--t3)',textTransform:'uppercase',letterSpacing:'.5px',whiteSpace:'nowrap'}}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u,i)=>(
+                <tr key={u.id} style={{borderBottom:'1px solid var(--border)'}}>
+                  <td style={{padding:'12px 16px'}}>
+                    <div style={{display:'flex',alignItems:'center',gap:10}}>
+                      <Av user={u} size={32}/>
+                      <div>
+                        <div style={{fontWeight:600,fontSize:13}}>{u.name}</div>
+                        <div style={{fontSize:11,color:'var(--t3)'}}>{u.email}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td style={{padding:'12px 16px'}}><span className="badge badge-purple">{u.role}</span></td>
+                  <td style={{padding:'12px 16px',fontSize:13,color:'var(--t2)'}}>{u.plan}</td>
+                  <td style={{padding:'12px 16px',fontSize:13,color:'var(--t2)'}}>{u.storage}</td>
+                  <td style={{padding:'12px 16px',fontSize:13,color:'var(--t2)'}}>{u.joined}</td>
+                  <td style={{padding:'12px 16px'}}><span className={`badge ${u.status==='active'?'badge-green':'badge-red'}`}>{u.status}</span></td>
+                  <td style={{padding:'12px 16px'}}>
+                    <div style={{display:'flex',gap:4}}>
+                      <button className="btn btn-ghost btn-sm" onClick={()=>showToast(`Editing ${u.name}`,'info')}>Edit</button>
+                      <button className="btn btn-ghost btn-sm" style={{color:u.status==='active'?'var(--yellow)':'var(--green)'}} onClick={()=>showToast(u.status==='active'?`${u.name} suspended`:`${u.name} reactivated`,'success')}>{u.status==='active'?'Suspend':'Activate'}</button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )}
+
+    {tab==='logs'&&(
+      <div className="card" style={{padding:0,overflow:'hidden'}}>
+        <div style={{padding:'12px 16px',borderBottom:'1px solid var(--border)',fontWeight:700}}>System logs</div>
+        {[
+          {time:'12:43:21',level:'INFO',msg:'User alex@example.com logged in from 192.168.1.1'},
+          {time:'12:40:11',level:'WARN',msg:'Failed login attempt for unknown@example.com (3 attempts)'},
+          {time:'12:38:55',level:'INFO',msg:'File "Budget.xlsx" uploaded by user:u3'},
+          {time:'12:35:00',level:'ERROR',msg:'Storage quota exceeded for user:u4'},
+          {time:'12:30:44',level:'INFO',msg:'Invitation sent from user:u1 to casey@example.com'},
+        ].map((log,i)=>(
+          <div key={i} style={{padding:'10px 16px',borderBottom:'1px solid var(--border)',display:'flex',gap:16,alignItems:'center',fontFamily:'monospace',fontSize:12}}>
+            <span style={{color:'var(--t3)',flexShrink:0}}>{log.time}</span>
+            <span className={`badge ${log.level==='INFO'?'badge-blue':log.level==='WARN'?'badge-yellow':'badge-red'}`}>{log.level}</span>
+            <span style={{color:'var(--t2)'}}>{log.msg}</span>
+          </div>
+        ))}
+      </div>
+    )}
+
+    {tab==='analytics'&&(
+      <div className="grid grid-2" style={{gap:14}}>
+        <div className="card">
+          <div style={{fontWeight:700,marginBottom:16}}>Storage by file type</div>
+          {[{type:'Images',pct:42,color:'#60a5fa'},{type:'Videos',pct:28,color:'#a78bfa'},{type:'Documents',pct:20,color:'#22d3a5'},{type:'Archives',pct:10,color:'#fbbf24'}].map(s=>(
+            <div key={s.type} style={{marginBottom:12}}>
+              <div style={{display:'flex',justifyContent:'space-between',fontSize:12,marginBottom:4}}><span>{s.type}</span><span style={{color:'var(--t3)'}}>{s.pct}%</span></div>
+              <div className="progress"><div className="progress-fill" style={{width:`${s.pct}%`,background:s.color}}/></div>
+            </div>
+          ))}
+        </div>
+        <div className="card">
+          <div style={{fontWeight:700,marginBottom:16}}>New users (last 7 days)</div>
+          <div style={{display:'flex',alignItems:'flex-end',gap:8,height:120}}>
+            {[40,65,50,80,55,90,72].map((h,i)=>(
+              <div key={i} style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',gap:4}}>
+                <div style={{flex:1,width:'100%',display:'flex',alignItems:'flex-end'}}>
+                  <div style={{width:'100%',height:`${h}%`,background:'linear-gradient(to top,var(--accent),#a78bfa)',borderRadius:4,opacity:.8}}/>
+                </div>
+                <span style={{fontSize:10,color:'var(--t3)'}}>{['M','T','W','T','F','S','S'][i]}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )}
+
+    {tab==='reports'&&(
+      <div className="card">
+        <div style={{fontWeight:700,marginBottom:16}}>Reported content</div>
+        <div className="empty-state" style={{padding:'40px 20px'}}>
+          <div className="empty-icon">✅</div>
+          <h3>No reports</h3>
+          <p>There are no reported items to review at this time</p>
+        </div>
+      </div>
+    )}
+  </div>
+);
 }
 
-// ══════════════════════════════════════════
-// Dialog system
-// ══════════════════════════════════════════
-function showInputDlg(title, desc, placeholder, confirmText) {
-  return new Promise(res => {
-    dlgResolve = res;
-    document.getElementById('dlg-title').textContent = title;
-    document.getElementById('dlg-desc').textContent = desc;
-    document.getElementById('dlg-desc').style.display = desc ? '' : 'none';
-    const inp = document.getElementById('dlg-input');
-    inp.style.display = 'block'; inp.value = placeholder || ''; inp.placeholder = placeholder || '';
-    document.getElementById('dlg-label').style.display = 'block';
-    document.getElementById('dlg-label').textContent = 'Name';
-    document.getElementById('dlg-actions').innerHTML = `
-      <button class="btn-cancel" onclick="closeDlg(null)">Cancel</button>
-      <button class="btn-confirm" onclick="submitInputDlg()">${confirmText}</button>`;
-    document.getElementById('dlg-backdrop').classList.remove('hidden');
-    setTimeout(() => { inp.focus(); inp.select(); }, 50);
-  });
-}
-function submitInputDlg() {
-  const val = document.getElementById('dlg-input').value.trim();
-  if (!val) { document.getElementById('dlg-input').focus(); return; }
-  closeDlg(val);
-}
-function showConfirmDlg(title, desc, confirmText, isDanger) {
-  return new Promise(res => {
-    dlgResolve = res;
-    document.getElementById('dlg-title').textContent = title;
-    document.getElementById('dlg-desc').textContent = desc;
-    document.getElementById('dlg-desc').style.display = '';
-    document.getElementById('dlg-input').style.display = 'none';
-    document.getElementById('dlg-label').style.display = 'none';
-    document.getElementById('dlg-actions').innerHTML = `
-      <button class="btn-cancel" onclick="closeDlg(false)">Cancel</button>
-      <button class="${isDanger ? 'btn-danger' : 'btn-confirm'}" onclick="closeDlg(true)">${confirmText}</button>`;
-    document.getElementById('dlg-backdrop').classList.remove('hidden');
-  });
-}
-function closeDlg(val) {
-  document.getElementById('dlg-backdrop').classList.add('hidden');
-  if (dlgResolve) { const fn = dlgResolve; dlgResolve = null; fn(val !== undefined ? val : null); }
-}
-document.getElementById('dlg-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitInputDlg(); });
+// ══════════════════════════════════════
+// MAIN APP
+// ══════════════════════════════════════
+function App(){
+const [screen,setScreen]=useState('auth');// auth | app
+const [page,setPage]=useState('dashboard');
+const [dark,setDark]=useState(true);
+const notifCount=DEMO_NOTIFICATIONS.filter(n=>!n.read).length;
 
-// ══════════════════════════════════════════
-// Utils
-// ══════════════════════════════════════════
-function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-function fmt(b) {
-  if (!b && b !== 0) return '—';
-  if (b < 1024) return b + ' B';
-  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
-  if (b < 1073741824) return (b/1048576).toFixed(1) + ' MB';
-  return (b/1073741824).toFixed(2) + ' GB';
+useEffect(()=>{
+  document.documentElement.className=dark?'':'light';
+},[dark]);
+
+const ctx={page,setPage,dark,setDark,screen,setScreen,notifCount};
+
+if(screen==='auth') return(
+  <AppCtx.Provider value={ctx}>
+    <ToastContainer/>
+    <AuthScreen onLogin={()=>setScreen('app')}/>
+  </AppCtx.Provider>
+);
+
+const pages={
+  dashboard:<Dashboard/>,
+  files:<Files/>,
+  notes:<Notes/>,
+  passwords:<Passwords/>,
+  bookmarks:<Bookmarks/>,
+  images:<Images/>,
+  sharing:<Sharing/>,
+  trash:<Trash/>,
+  settings:<Settings/>,
+  admin:<Admin/>,
+};
+
+return(
+  <AppCtx.Provider value={ctx}>
+    <ToastContainer/>
+    <div className="app">
+      <Sidebar/>
+      <div className="main">
+        <Topbar/>
+        <div style={{flex:1,overflow:page==='notes'?'hidden':'auto'}}>
+          {pages[page]||<Dashboard/>}
+        </div>
+      </div>
+    </div>
+  </AppCtx.Provider>
+);
 }
 
-// ══════════════════════════════════════════
-// Init
-// ══════════════════════════════════════════
-(async () => {
-  try {
-    db = await openDB();
-    servers = await dbGetAll('servers');
-    document.getElementById('db-loading').style.display = 'none';
-    document.getElementById('app').style.display = 'flex';
-    renderRail();
-    if (servers.length > 0) await selectServer(servers[0].id);
-  } catch (err) {
-    document.getElementById('db-loading').innerHTML = `
-      <div style="color:#ef4444;text-align:center;padding:30px;max-width:400px">
-        <div style="font-size:32px;margin-bottom:12px">⚠️</div>
-        <div style="font-size:16px;font-weight:600;margin-bottom:8px">Failed to open storage</div>
-        <div style="font-size:13px;color:#9aa0aa">${err.message}</div>
-        <div style="font-size:12px;margin-top:12px;color:#5a6070">Try opening this file in Chrome, Firefox, or Edge</div>
-      </div>`;
-  }
-})();
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
 </script>
 </body>
 </html>
